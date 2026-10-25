@@ -39,7 +39,7 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
                   width={cellW - 1}
                   height={cellH - 1}
                   fill={v > 0 ? colors.accent : colors.faint}
-                  opacity={v > 0 ? 0.25 + 0.75 * v : 0.5}
+                  opacity={v > 0 ? 0.4 + 0.6 * v : 0.7}
                 />
               ))}
             </g>
@@ -143,7 +143,7 @@ export const BarsColumns: React.FC<{ scene: BarsScene }> = ({ scene }) => {
                 {formatNumber(bar.value * p, scene.decimals ?? 0)}{scene.unit}
               </span>
               <div style={{ width: "100%", height: (bar.value / max) * height * p, borderRadius: "10px 10px 0 0",
-                background: bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.26)" }} />
+                background: bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.36)" }} />
               <Mono size={scene.bars.length > 5 ? 26 : 30} color={bar.highlight ? colors.ink : colors.muted}>{bar.label}</Mono>
             </div>
           );

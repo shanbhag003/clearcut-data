@@ -34,6 +34,8 @@ SUGGESTION (worth improving, but not wrong):
 6. Hashtags are generic (#viral, #fyp), irrelevant, or not 3-5.
 
 List at most 5 issues, most important first. Do not raise an issue that is only a matter of taste.
+Any number in a suggested fix must appear in the fact sheet exactly. Never compute new ones (no "45 years"
+if the fact sheet says 46): the writer's text is rejected by code if it contains a number not in the data.
 
 FACT SHEET
 {facts}

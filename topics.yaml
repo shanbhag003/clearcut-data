@@ -5,12 +5,12 @@
 
 - id: mumbai-hot-days
   recipe: climate_then_now
-  claim: Is Mumbai hotter than when you were a kid?
+  claim: Is Mumbai hotter than 30 years ago?
   params:
     city: Mumbai
     country: IN
     metric: hot_days
-    hook: Is Mumbai *hotter* than when you were a kid?
+    hook: Is Mumbai *hotter* than 30 years ago?
 
 - id: nyc-weekend-rain
   recipe: weather_days
@@ -24,13 +24,13 @@
 
 - id: london-hot-days
   recipe: climate_then_now
-  claim: Is London hotter than when you were a kid?
+  claim: Is London hotter than 30 years ago?
   params:
     city: London
     country: GB
     metric: hot_days
     threshold: 25  # WMO "summer day" (SU25); London's own 90th percentile is only ~21°C
-    hook: Is London *hotter* than when you were a kid?
+    hook: Is London *hotter* than 30 years ago?
 
 - id: uk-bank-holiday-rain
   recipe: weather_days
@@ -45,12 +45,12 @@
 
 - id: delhi-warm-nights
   recipe: climate_then_now
-  claim: Are Delhi's nights hotter than they used to be?
+  claim: Are Delhi's nights hotter than 30 years ago?
   params:
     city: Delhi
     country: IN
     metric: warm_nights
-    hook: Are Delhi's *nights* hotter than they used to be?
+    hook: Are Delhi's *nights* hotter than 30 years ago?
 
 - id: mumbai-monday-rain
   recipe: weather_days

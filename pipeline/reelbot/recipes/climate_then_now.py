@@ -69,7 +69,8 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
 
     end_year = dt.date.today().year - 1
     now_years = list(range(end_year - 9, end_year + 1))
-    then_start = int(params.get("then_start", 1980))
+    # Default "then": the 10 years that end 30 years before the last 10 (e.g. 1986-1995 vs 2016-2025).
+    then_start = int(params.get("then_start", end_year - 39))
     then_years = list(range(then_start, then_start + 10))
     if then_years[-1] >= now_years[0]:
         raise ValueError("The 'then' decade must end before the last 10 years start")
@@ -103,17 +104,18 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         rule += f" ({'warmer' if cmp == 'ge' else 'colder'} than 90% of {noun} in {then_years[0]}–{then_years[-1]})"
     spoken_rule = (f"{'at least' if cmp == 'ge' else 'no more than'} {threshold:g} "
                    + ("centimetres of snow" if metric == "snow_days" else "degrees"))
-    then_label = f"the {then_start}s" if then_start % 10 == 0 else f"{then_years[0]}–{then_years[-1]}"
+    then_label = f"{then_years[0]} to {then_years[-1]}"  # spoken and written the same way
     span = f"{then_years[0]}–{then_years[-1]}"
     now_span = f"{now_years[0]}–{now_years[-1]}"
 
-    # Decade bars: the trend, not just two endpoints.
+    # 10-year blocks counted back from the latest year, so the first bar IS "then" and the last
+    # bar IS "now": every number on screen matches the narration.
     bars = []
-    for start in range(then_start - then_start % 10, end_year + 1, 10):
-        years = [y for y in range(start, start + 10) if y in per_year and y <= end_year]
-        if years:
-            bars.append({"label": f"{start}s", "value": round(mean(per_year[y] for y in years), 1)})
-    bars[-1]["highlight"] = True
+    for start in range(end_year - 9, then_start - 1, -10):
+        years = [y for y in range(start, start + 10) if y in per_year]
+        if len(years) == 10:
+            bars.insert(0, {"label": f"{start}–{str(start + 9)[2:]}", "value": round(mean(per_year[y] for y in years), 1)})
+    bars[0]["highlight"] = bars[-1]["highlight"] = True
 
     # The signature visual: one row per year, one cell per week, value = share of qualifying days.
     by_date = {r["date"]: qualifies(r[variable]) for r in rows}
@@ -130,16 +132,16 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
     times = f"{ratio:.1f}" if ratio else None
     if verdict == "TRUE":
         verdict_headline = f"Yes: *{times}×* the {plural}." if ratio and ratio >= 1.5 else f"Yes, *{more_fewer}* {plural} now."
-        verdict_line = (f"So yes. {city} now gets about {abs(change):.0f} {more_fewer} {plural} a year than in {then_label}."
+        verdict_line = (f"So yes. {city} now gets about {abs(change):.0f} {more_fewer} {plural} a year than from {then_label}."
                         + (f" That's {times} times as many." if ratio and ratio >= 1.5 else ""))
     elif verdict == "MYTH":
         verdict_headline = f"No: *{more_fewer}* {plural} now."
-        verdict_line = f"Verdict: myth. {city} actually gets {more_fewer} {plural} now than in {then_label}."
+        verdict_line = f"Verdict: myth. {city} actually gets {more_fewer} {plural} now than from {then_label}."
     else:
         verdict_headline = "Not enough change *to say*."
         verdict_line = "Verdict: inconclusive. The years vary too much to call it a real change."
 
-    hook = params.get("hook") or f"Is {city} *hotter* than when you were a kid?"
+    hook = params.get("hook") or f"Is {city} *hotter* than {now_years[0] - then_years[0]} years ago?"
     scenes: list[dict[str, Any]] = [
         {"type": "hook", "kicker": params.get("kicker", "The claim"), "headline": hook, "narration": hook.replace("*", "")},
         {
@@ -151,18 +153,19 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
                 {"value": threshold, "decimals": 0 if threshold == int(threshold) else 1, "suffix": unit if metric != "snow_days" else " cm",
                  "label": f"{plural.upper()} LINE"},
             ],
-            "narration": (f"We pulled every day of {city} weather since {then_start}. "
+            "narration": (f"We pulled every day of {city} temperatures since {then_start}. "
                           + (f"A {singular} here means {'warmer' if cmp == 'ge' else 'colder'} than 9 in 10 {noun} "
                              f"were back then: {spoken_rule}." if relative else f"A {singular} here means {spoken_rule}.")),
         },
         {
             "type": "bars",
-            "headline": f"{plural.capitalize()} per year, *by decade*",
+            "headline": f"{plural.capitalize()} per year, *30 years apart*" if end_year - 9 - then_start == 30
+            else f"{plural.capitalize()} per year, *10 years at a time*",
             "unit": "",
             "decimals": 0,
             "bars": bars,
             "note": f"AVERAGE DAYS PER YEAR · {threshold:g}{unit if metric != 'snow_days' else ' CM'} OR {'MORE' if cmp == 'ge' else 'LESS'}",
-            "narration": f"In {then_label}, {city} averaged {avg_then:.0f} {plural} a year. In the last 10 years, {avg_now:.0f}.",
+            "narration": f"From {then_label}, {city} averaged {avg_then:.0f} {plural} a year. From {now_years[0]} to {now_years[-1]}, {avg_now:.0f}.",
         },
         {
             "type": "stripes",
@@ -177,7 +180,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             "headline": "The change?",
             "stat": {"value": round(abs(change)), "prefix": "+" if change >= 0 else "−", "suffix": " days",
                      "label": f"{more_fewer.upper()} {plural.upper()} A YEAR, ON AVERAGE"},
-            "narration": f"That's {abs(change):.0f} {more_fewer} {plural} every single year.",
+            "narration": f"That's about {abs(change):.0f} {more_fewer} {plural} a year, on average.",
         },
         {
             "type": "verdict",
@@ -210,6 +213,13 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         "p-value (permutation test on yearly counts)": format_p(p),
         "Verdict / confidence": f"{verdict} / {confidence}",
         "Days analysed": f"{len(rows):,}",
+        "Years of data": f"{end_year - then_start + 1} ({then_start}–{end_year})",
+        "Gap between the two periods": f"{now_years[0] - then_years[0]} years",
+        "Why this confidence": {
+            "HIGH": "the rise is far bigger than normal year-to-year swings",
+            "MEDIUM": "the rise is clear, but individual years swing a lot",
+            "LOW": "the rise is real but years swing a lot, so the exact size is uncertain",
+        }[confidence] if verdict == "TRUE" else "the change is small compared with normal year-to-year swings",
     }
     raw = {
         "values": [(r["date"], r[variable]) for r in rows],

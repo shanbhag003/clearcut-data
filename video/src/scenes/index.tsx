@@ -63,10 +63,10 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
           const start = 12 + i * 5;
           const p = interpolate(frame, [start, start + 28], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           const eased = 1 - Math.pow(1 - p, 3);
-          const color = bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.26)";
+          const color = bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.36)";
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 24, opacity: Math.min(1, p * 4) }}>
-              <Mono size={34} color={bar.highlight ? colors.ink : colors.muted} style={{ width: 120 }}>
+              <Mono size={30} color={bar.highlight ? colors.ink : colors.muted} style={{ width: 150 }}>
                 {bar.label}
               </Mono>
               <div style={{ flex: 1, height: 70, display: "flex", alignItems: "center" }}>
