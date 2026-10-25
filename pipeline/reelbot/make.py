@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import config, telegram
 from .caption import build_caption
@@ -186,13 +186,27 @@ def produce(
     return draft, out_dir
 
 
-def _save_and_send(store, state: dict[str, Any], draft: dict[str, Any], out_dir: Path, notify: bool) -> None:
+def update_state(store, change: Callable[[dict[str, Any]], None]) -> None:
+    """Re-read state.json, apply one change, write it back. A render takes minutes; saving the copy
+    read at the start would overwrite anything that happened meanwhile (e.g. a Drop tapped in Telegram)."""
+    fresh = store.get_json("state.json", {})
+    change(fresh)
+    store.put_json("state.json", fresh)
+
+
+def _save_and_send(store, draft: dict[str, Any], out_dir: Path, notify: bool,
+                   change: Callable[[dict[str, Any]], None] | None = None) -> None:
     did = draft["id"]
     store.put_file(video_key(did), out_dir / "reel.mp4")
     store.put_file(f"videos/{did}-cover.jpg", out_dir / "cover.jpg")
     store.put_json(draft_key(did), draft)
-    state.setdefault("drafts", {})[did] = draft["status"]
-    store.put_json("state.json", state)
+
+    def apply(s: dict[str, Any]) -> None:
+        s.setdefault("drafts", {})[did] = draft["status"]
+        if change:
+            change(s)
+
+    update_state(store, apply)
     if notify and telegram.enabled():
         send_preview(draft, out_dir)
     print(f"Draft {did} v{draft['version']} ready: {out_dir / 'reel.mp4'}")
@@ -223,15 +237,18 @@ def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str,
             raise
         except Exception as e:  # bad params from an idea, data API hiccup: skip, don't stall the day
             topic["status"], topic["error"] = "failed", str(e)
-            store.put_json("state.json", state)
+            tid, err = topic["id"], str(e)
+            update_state(store, lambda s: s.setdefault("topics", {}).get(tid, {}).update(status="failed", error=err))
             print(f"  failed: {e}")
             if topic_id:
                 raise
             if telegram.enabled():
                 telegram.send_message(f"⚠️ Topic {topic['id']} failed: {e}\nTrying the next one.")
-    state["counter"] = number
-    topic["status"], topic["draft"] = "drafted", draft_id
-    _save_and_send(store, state, draft, out_dir, notify)
+    def record(s: dict[str, Any]) -> None:
+        s["counter"] = max(s.get("counter", 0), number)
+        s.setdefault("topics", {}).setdefault(topic["id"], topic).update(status="drafted", draft=draft_id)
+
+    _save_and_send(store, draft, out_dir, notify, record)
     return draft
 
 
@@ -292,11 +309,17 @@ def revise(draft_id: str, feedback: str, notify: bool = True) -> dict[str, Any] 
         if new_params:  # the new data request didn't work; keep the old params
             topic["params"] = previous["params"]
         telegram.send_message(f"⚠️ {draft_id}: couldn't apply that ({e}). Try rewording the feedback.")
-        store.put_json("state.json", state)
         return None
     draft.setdefault("feedback_history", []).append({"version": previous.get("version", 1), "feedback": feedback})
     draft["revision_plan"] = {"wording": wording, "params": new_params, "design": design}
-    _save_and_send(store, state, draft, out_dir, notify)
+
+    def record(s: dict[str, Any]) -> None:
+        if new_params:
+            s["topics"][topic["id"]]["params"] = topic["params"]
+        if design:
+            s.setdefault("design_notes", []).extend(f"{draft_id}: {d}" for d in design)
+
+    _save_and_send(store, draft, out_dir, notify, record)
     return draft
 
 

@@ -112,5 +112,25 @@ class Recount(unittest.TestCase):
             _recount_weather_days(raw)
 
 
+class SharedState(unittest.TestCase):
+    def test_saving_a_draft_keeps_changes_made_meanwhile(self):
+        import tempfile
+        from pathlib import Path
+
+        from reelbot.make import update_state
+        from reelbot.store import LocalStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = LocalStore(Path(tmp))
+            store.put_json("state.json", {"drafts": {"h001": "pending_review"}, "counter": 1})
+            stale = store.get_json("state.json")  # a render starts with this copy...
+            fresh = store.get_json("state.json")
+            fresh["drafts"]["h001"] = "dropped"  # ...you tap Drop while it renders...
+            store.put_json("state.json", fresh)
+            stale["drafts"]["h002"] = "pending_review"  # ...and the render finishes
+            update_state(store, lambda s: s["drafts"].update(h002="pending_review"))
+            self.assertEqual(store.get_json("state.json")["drafts"], {"h001": "dropped", "h002": "pending_review"})
+
+
 if __name__ == "__main__":
     unittest.main()
