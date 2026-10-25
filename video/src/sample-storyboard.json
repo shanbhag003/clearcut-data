@@ -1,7 +1,7 @@
 {
   "id": "sample",
-  "label": "HYPOTHESIS #000",
-  "brand": "proof.lab",
+  "label": "TESTED #000",
+  "brand": "clearcut.data",
   "scenes": [
     { "type": "hook", "kicker": "Sample data, layout preview only", "headline": "Does it really rain more *on weekends?*", "narration": "" },
     {

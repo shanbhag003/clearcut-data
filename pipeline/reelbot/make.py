@@ -77,7 +77,7 @@ def make(topic_id: str | None = None, use_llm: bool = True, notify: bool = True)
                 telegram.send_message(f"⚠️ Topic {topic['id']} failed: {e}\nTrying the next one.")
     number = state.get("counter", 0) + 1
     draft_id = f"h{number:03d}"
-    label = f"HYPOTHESIS #{number:03d}"
+    label = f"{result.format} #{number:03d}"
 
     scenes, notes = polish(result.scenes) if use_llm else (result.scenes, ["LLM disabled"])
     for n in notes:

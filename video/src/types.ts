@@ -59,7 +59,7 @@ export type Scene =
 
 export type Storyboard = {
   id: string;
-  /** Shown top-right, e.g. "HYPOTHESIS #004". */
+  /** Shown top-right: format + number, e.g. "TESTED #004" or "EXPLAINED #012". */
   label: string;
   brand: string;
   scenes: Scene[];

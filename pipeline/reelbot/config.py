@@ -34,8 +34,8 @@ def env(name: str, default: str | None = None) -> str | None:
     return value if value else default
 
 
-BRAND = env("BRAND_NAME", "proof.lab")
-HANDLE = env("BRAND_HANDLE", "@proof.lab")
+BRAND = env("BRAND_NAME", "clearcut.data")
+HANDLE = env("BRAND_HANDLE", "@clearcut.data")
 TTS_VOICE = env("TTS_VOICE", "af_heart")
 # Sonnet is plenty for short narration and uses less of the Pro allowance than Opus.
 CLAUDE_MODEL = env("CLAUDE_MODEL", "sonnet")

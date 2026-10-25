@@ -148,7 +148,7 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
     scenes: list[dict[str, Any]] = [
         {
             "type": "hook",
-            "kicker": params.get("kicker", "Hypothesis"),
+            "kicker": params.get("kicker", "The claim"),
             "headline": hook_headline,
             "narration": hook_headline.replace("*", ""),
         },

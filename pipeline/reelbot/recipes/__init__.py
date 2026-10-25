@@ -20,6 +20,8 @@ class RecipeResult:
     confidence: str
     summary: str
     hashtags: list[str] = field(default_factory=list)
+    # Corner label: TESTED for claim checks, EXPLAINED for explainers (coming next).
+    format: str = "TESTED"
 
 
 Recipe = Callable[[dict[str, Any]], RecipeResult]

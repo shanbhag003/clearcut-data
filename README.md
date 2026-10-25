@@ -1,4 +1,4 @@
-# proof.lab — automated "we tested it" reels
+# clearcut.data — automated reels that explain and test things with data
 
 Short vertical videos that test popular claims with real data, made daily on free tiers.
 
