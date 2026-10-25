@@ -33,4 +33,6 @@ li { margin-bottom: 6px; }
 a { color: var(--accent); }
 code { font-size: 15px; }
 
-footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid rgba(243, 238, 227, 0.14); font-size: 14px; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid rgba(243, 238, 227, 0.14); font-size: 14px; color: var(--muted); }
+footer p { margin: 10px 0; }
+.yt { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 600; text-decoration: none; }
