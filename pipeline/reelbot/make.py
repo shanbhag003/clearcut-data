@@ -177,7 +177,10 @@ def _save_and_send(store, state: dict[str, Any], draft: dict[str, Any], out_dir:
     print(f"Draft {did} v{draft['version']} ready: {out_dir / 'reel.mp4'}")
 
 
-def make(topic_id: str | None = None, notify: bool = True) -> dict[str, Any]:
+ALL_PLATFORMS = ("instagram", "youtube")
+
+
+def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str, ...] = ALL_PLATFORMS) -> dict[str, Any]:
     store = get_store()
     state = store.get_json("state.json", {})
     sync_topics(state)
@@ -188,6 +191,7 @@ def make(topic_id: str | None = None, notify: bool = True) -> dict[str, Any]:
         draft_id = f"h{number:03d}"
         try:
             draft, out_dir = produce(state, topic, draft_id)
+            draft["platforms"] = list(platforms)
             break
         except (LLMUnavailable, subprocess.CalledProcessError):
             raise

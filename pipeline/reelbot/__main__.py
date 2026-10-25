@@ -22,6 +22,7 @@ def main() -> None:
     m = sub.add_parser("make", help="produce one draft reel and send it for review")
     m.add_argument("--topic", help="topic id (default: next queued)")
     m.add_argument("--no-notify", action="store_true", help="don't send to Telegram")
+    m.add_argument("--only", choices=["instagram", "youtube"], help="publish this draft to one platform only")
     sub.add_parser("inbox", help="handle Telegram taps and messages (quick)")
     sub.add_parser("work", help="run queued render jobs: new drafts and revisions")
     sub.add_parser("poll", help="inbox + publish approved reels that are due")
@@ -33,7 +34,7 @@ def main() -> None:
     if args.cmd == "make":
         from .make import make
 
-        make(args.topic, notify=not args.no_notify)
+        make(args.topic, notify=not args.no_notify, platforms=(args.only,) if args.only else ("instagram", "youtube"))
     elif args.cmd == "inbox":
         from .bot import drain_inbox
 

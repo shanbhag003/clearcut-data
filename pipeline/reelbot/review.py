@@ -24,7 +24,8 @@ def _publish(store, state: dict[str, Any], draft: dict[str, Any]) -> None:
         return
     errors = []
 
-    ig_token = publish.instagram_token(state)
+    platforms = draft.get("platforms") or ["instagram", "youtube"]
+    ig_token = publish.instagram_token(state) if "instagram" in platforms else None
     if ig_token and "instagram" not in results:
         try:
             cover = f"videos/{did}-cover.jpg"
@@ -33,7 +34,7 @@ def _publish(store, state: dict[str, Any], draft: dict[str, Any]) -> None:
         except Exception as e:
             errors.append(f"Instagram: {e}")
 
-    if publish.youtube_enabled() and "youtube" not in results:
+    if "youtube" in platforms and publish.youtube_enabled() and "youtube" not in results:
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 local = store.get_file(video, Path(tmp) / "reel.mp4")
@@ -41,7 +42,7 @@ def _publish(store, state: dict[str, Any], draft: dict[str, Any]) -> None:
         except Exception as e:
             errors.append(f"YouTube: {e}")
 
-    if not ig_token and not publish.youtube_enabled():
+    if not results and not ig_token and not ("youtube" in platforms and publish.youtube_enabled()):
         errors.append("No platform configured (IG_ACCESS_TOKEN / YT_* secrets)")
     # Retry failed platforms next run; platforms already posted to are not posted twice.
     draft["status"] = "published" if results and not errors else "approved"

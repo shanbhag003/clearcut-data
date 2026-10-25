@@ -82,6 +82,11 @@ def review_message(draft: dict[str, Any]) -> str:
         if plan["design"]:
             lines.append("• Needs a template change (noted, not done automatically): " + esc("; ".join(plan["design"])))
 
+    platforms = draft.get("platforms") or ["instagram", "youtube"]
+    if set(platforms) != {"instagram", "youtube"}:
+        names = " + ".join(p.capitalize() if p != "youtube" else "YouTube" for p in platforms)
+        lines += ["", f"📤 <b>Posts to: {esc(names)} only</b>"]
+
     rounds = summary.get("rounds")
     if rounds:
         lines += ["", f"<i>Checked by the fact-check agent ({rounds} round{'s' if rounds > 1 else ''}) and the layout agent.</i>"]
