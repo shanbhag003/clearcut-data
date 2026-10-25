@@ -53,7 +53,11 @@ def get_updates(offset: int | None) -> list[dict]:
 
 
 def answer_callback(callback_id: str, text: str) -> None:
-    _call("answerCallbackQuery", callback_query_id=callback_id, text=text)
+    try:
+        _call("answerCallbackQuery", callback_query_id=callback_id, text=text)
+    except RuntimeError:
+        pass  # taps can only be answered for a few minutes; the hourly poll is usually later
+
 
 
 def clear_buttons(chat_id: int, message_id: int) -> None:
