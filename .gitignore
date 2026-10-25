@@ -6,3 +6,4 @@ __pycache__/
 video/node_modules/
 video/out/
 video/public/runs/
+worker/.wrangler/
