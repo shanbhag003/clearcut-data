@@ -215,6 +215,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         "Days analysed": f"{len(rows):,}",
         "Years of data": f"{end_year - then_start + 1} ({then_start}–{end_year})",
         "Gap between the two periods": f"{now_years[0] - then_years[0]} years",
+        "Stripes chart": f"one row per year {then_start}–{end_year}, one square per week; brighter = more {plural} that week",
         "Why this confidence": {
             "HIGH": "the rise is far bigger than normal year-to-year swings",
             "MEDIUM": "the rise is clear, but individual years swing a lot",
