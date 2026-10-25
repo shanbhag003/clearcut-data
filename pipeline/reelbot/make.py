@@ -10,7 +10,7 @@ from typing import Any
 
 from . import config, telegram
 from .recipes import run_recipe
-from .store import get_store
+from .store import draft_key, get_store, video_key
 from .topics import sync_topics
 from .tts import speak
 from .writer import polish
@@ -107,8 +107,8 @@ def make(topic_id: str | None = None, use_llm: bool = True, notify: bool = True)
         "writer_notes": notes,
         "storyboard": storyboard,
     }
-    store.put_file(f"drafts/{draft_id}/reel.mp4", video)
-    store.put_json(f"drafts/{draft_id}/draft.json", draft)
+    store.put_file(video_key(draft_id), video)
+    store.put_json(draft_key(draft_id), draft)
     state["counter"] = number
     topic["status"] = "drafted"
     topic["draft"] = draft_id

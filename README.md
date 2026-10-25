@@ -16,7 +16,7 @@ topics.yaml / LLM ideas ──► recipe (fetch data, run the test, template nar
 | Data + stats | `pipeline/reelbot/recipes/` | Open-Meteo, more sources per recipe |
 | Narration polish, ideas | Gemini → Groq fallback | free API keys |
 | Voice | Kokoro (open-source, CPU) | free, commercial use OK |
-| Storage | Cloudflare R2 | 10 GB, no egress fees |
+| Storage | Cloudflare R2 | 10 GB stored, no egress fees; videos auto-delete after 30 days |
 | Review | Telegram bot | free |
 | Publishing | Instagram Graph API, YouTube Data API | free |
 

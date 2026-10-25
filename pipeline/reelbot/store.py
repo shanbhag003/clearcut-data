@@ -2,8 +2,9 @@
 
 Layout:
   state.json              topic queue, telegram offset, counters, IG token
-  drafts/<id>/draft.json  storyboard, facts, caption, status
-  drafts/<id>/reel.mp4
+  drafts/<id>.json        storyboard, facts, caption, status (kept forever, ~5 KB each)
+  videos/<id>.mp4         the reel; an R2 lifecycle rule deletes these after 30 days,
+                          by which time they live on Instagram/YouTube
 """
 
 from __future__ import annotations
@@ -14,6 +15,14 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+
+
+def draft_key(draft_id: str) -> str:
+    return f"drafts/{draft_id}.json"
+
+
+def video_key(draft_id: str) -> str:
+    return f"videos/{draft_id}.mp4"
 
 
 class LocalStore:
@@ -28,6 +37,9 @@ class LocalStore:
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def exists(self, key: str) -> bool:
+        return (self.root / key).exists()
 
     def put_file(self, key: str, src: Path) -> None:
         path = self.root / key
@@ -71,8 +83,15 @@ class R2Store:
             ContentType="application/json",
         )
 
+    def exists(self, key: str) -> bool:
+        try:
+            self.s3.head_object(Bucket=self.bucket, Key=key)
+            return True
+        except self.s3.exceptions.ClientError:
+            return False
+
     def put_file(self, key: str, src: Path) -> None:
-        self.s3.upload_file(str(src), self.bucket, key)
+        self.s3.upload_file(str(src), self.bucket, key, ExtraArgs={"ContentType": "video/mp4"} if key.endswith(".mp4") else None)
 
     def get_file(self, key: str, dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
