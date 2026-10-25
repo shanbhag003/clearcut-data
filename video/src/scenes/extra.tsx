@@ -13,7 +13,7 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const rows = scene.rows;
   const width = 912;
-  const labelW = 86;
+  const labelW = 96;
   const weeks = Math.max(...rows.map((r) => r.cells.length));
   const cellW = (width - labelW) / weeks;
   const cellH = Math.min(22, 760 / rows.length);
@@ -21,13 +21,13 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
-      <svg width={width} height={rows.length * cellH + 4}>
+      <svg width={width} height={rows.length * cellH + 4} style={{ overflow: "visible" }}>
         {rows.map((row, r) => {
           const visible = Math.min(1, Math.max(0, shown - r));
           return (
             <g key={r} opacity={visible}>
               {r % 10 === 0 || r === rows.length - 1 ? (
-                <text x={0} y={r * cellH + cellH * 0.8} fill={colors.muted} fontFamily={fonts.mono} fontSize={22}>
+                <text x={0} y={r * cellH + cellH / 2} dominantBaseline="middle" fill={colors.ink} fontFamily={fonts.mono} fontSize={28}>
                   {row.label}
                 </text>
               ) : null}
@@ -50,7 +50,7 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
         <div style={{ width: 120, height: 18, borderRadius: 4, background: `linear-gradient(90deg, ${colors.faint}, ${colors.accent})` }} />
         <Mono size={28} color={colors.ink}>{scene.legend}</Mono>
       </div>
-      {scene.note ? <Mono size={26}>{scene.note}</Mono> : null}
+      {scene.note ? <Mono size={30} color={colors.ink}>{scene.note}</Mono> : null}
     </Content>
   );
 };

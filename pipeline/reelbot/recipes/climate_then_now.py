@@ -176,7 +176,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             "type": "stat",
             "headline": "The change?",
             "stat": {"value": round(abs(change)), "prefix": "+" if change >= 0 else "−", "suffix": " days",
-                     "label": f"{plural.upper()} A YEAR VS {then_label.upper()}"},
+                     "label": f"{more_fewer.upper()} {plural.upper()} A YEAR, ON AVERAGE"},
             "narration": f"That's {abs(change):.0f} {more_fewer} {plural} every single year.",
         },
         {

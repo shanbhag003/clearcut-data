@@ -55,7 +55,9 @@ Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scen
 """
 
 VISUAL_PROMPT = """You are checking the layout of a 1080x1920 vertical video before it is published. The files
-{files} in the current folder are one frame per scene, after the animations finish. Open each image with the
+{files} in the current folder are one frame per scene, after the animations finish. They are saved at HALF
+size (540x960): double any size you measure (11px in the file = 22px in the video). Judge readability at
+the real phone size, not the file size. Open each image with the
 Read tool. Report only real problems a viewer would notice:
 - text cut off, overflowing the frame, or overlapping other elements
 - text too small or too low-contrast to read on a phone
