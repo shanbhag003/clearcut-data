@@ -1,19 +1,33 @@
 import React from "react";
-import { Composition } from "remotion";
+import { Composition, Still } from "remotion";
 import { calculateMythTestMetadata, MythTest } from "./MythTest";
+import { ProfileImage, ProfilePreview } from "./ProfileImage";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 import type { Storyboard } from "./types";
 import sample from "./sample-storyboard.json";
 
 export const Root: React.FC = () => (
-  <Composition
-    id="MythTest"
-    component={MythTest}
-    width={WIDTH}
-    height={HEIGHT}
-    fps={FPS}
-    durationInFrames={FPS * 30}
-    defaultProps={sample as Storyboard}
-    calculateMetadata={calculateMythTestMetadata}
-  />
+  <>
+    <Composition
+      id="MythTest"
+      component={MythTest}
+      width={WIDTH}
+      height={HEIGHT}
+      fps={FPS}
+      durationInFrames={FPS * 30}
+      defaultProps={sample as Storyboard}
+      calculateMetadata={calculateMythTestMetadata}
+    />
+    {(["slice", "monogram", "bars"] as const).map((variant) => (
+      <Still
+        key={variant}
+        id={`Profile-${variant}`}
+        component={ProfileImage}
+        width={1080}
+        height={1080}
+        defaultProps={{ variant }}
+      />
+    ))}
+    <Still id="Profile-preview" component={ProfilePreview} width={1200} height={800} />
+  </>
 );
