@@ -45,8 +45,10 @@ def _kokoro():
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 SCALES = [(10**9, "billion"), (10**6, "million"), (1000, "thousand")]
-# "1,044", "37.3" and "12000" get spelled out; bare 4-digit numbers are left alone so years read as years.
+# "1,044", "37.3" and "12000" get spelled out. Counts always carry a comma (1,044), so a bare
+# 4-digit number from 1100 to 2099 is a year and is said like one: 1986 -> "nineteen eighty-six".
 SPOKEN_NUMBER = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+\.\d+|\d{5,})(?![\w])")
+YEAR = re.compile(r"(?<![\w.,])(1[1-9]\d\d|20\d\d)(s?)(?![\w.,]\d|\d)")
 
 
 def _under_1000(n: int) -> str:
@@ -73,18 +75,71 @@ def number_to_words(n: int) -> str:
     return " ".join(parts)
 
 
+def _two_digits(n: int) -> str:
+    return ONES[n] if n < 20 else TENS[n // 10] + (f"-{ONES[n % 10]}" if n % 10 else "")
+
+
+def year_to_words(year: int, plural: bool = False) -> str:
+    """1986 -> nineteen eighty-six, 1905 -> nineteen oh five, 2005 -> two thousand and five,
+    2016 -> twenty sixteen, 1980 + s -> nineteen eighties."""
+    century, rest = divmod(year, 100)
+    if 2000 <= year <= 2009:
+        words = "two thousand" + (f" and {ONES[rest]}" if rest else "")
+    elif rest == 0:
+        words = f"{_two_digits(century)} hundred"
+    elif rest < 10:
+        words = f"{_two_digits(century)} oh {ONES[rest]}"
+    else:
+        words = f"{_two_digits(century)} {_two_digits(rest)}"
+    if plural:  # decades: "eighty" -> "eighties", "twenty" -> "twenties"
+        words = words[:-1] + "ies" if words.endswith("y") else words + "s"
+    return words
+
+
 def spell_numbers(text: str) -> str:
     def say(m: re.Match) -> str:
         whole, _, frac = m.group(1).replace(",", "").partition(".")
         spoken = number_to_words(int(whole))
         return spoken + (" point " + " ".join(ONES[int(d)] for d in frac) if frac else "")
 
-    return SPOKEN_NUMBER.sub(say, text)
+    text = SPOKEN_NUMBER.sub(say, text)
+    return YEAR.sub(lambda m: year_to_words(int(m.group(1)), plural=bool(m.group(2))), text)
+
+
+# Words the voice gets wrong, with the phonemes it should use (IPA, as Kokoro writes them;
+# ˈ marks the stressed syllable). Checked against how locals say them.
+PRONUNCIATIONS: dict[str, str] = {
+    "Mumbai": "mˈʊmbaɪ",  # MUM-bye, stress on the first syllable (Kokoro default: moom-BYE)
+}
+_LEXICON = re.compile(r"\b(" + "|".join(map(re.escape, PRONUNCIATIONS)) + r")\b") if PRONUNCIATIONS else None
+_tokenizer = None
+
+
+def to_phonemes(text: str) -> str | None:
+    """Phonemes for `text` with the pronunciation list applied, or None if no listed word appears."""
+    global _tokenizer
+    if not _LEXICON or not _LEXICON.search(text):
+        return None
+    if _tokenizer is None:
+        from kokoro_onnx.tokenizer import Tokenizer
+
+        _tokenizer = Tokenizer()
+    out = []
+    for part in _LEXICON.split(text):
+        if part in PRONUNCIATIONS:
+            out.append(PRONUNCIATIONS[part])
+        elif part.strip():
+            out.append(_tokenizer.phonemize(part, "en-us"))
+    return " ".join(p.strip() for p in out if p.strip())
 
 
 def speak(text: str, dest: Path, voice: str | None = None, speed: float = 1.08) -> int:
     """Writes `dest` and returns its length in frames."""
-    samples, rate = _kokoro().create(spell_numbers(text), voice=voice or config.TTS_VOICE, speed=speed, lang="en-us")
+    spoken = spell_numbers(text)
+    phonemes = to_phonemes(spoken)
+    samples, rate = _kokoro().create(
+        phonemes or spoken, voice=voice or config.TTS_VOICE, speed=speed, lang="en-us", is_phonemes=bool(phonemes)
+    )
     dest.parent.mkdir(parents=True, exist_ok=True)
     sf.write(dest, samples, rate)
     return math.ceil(len(samples) / rate * config.FPS)

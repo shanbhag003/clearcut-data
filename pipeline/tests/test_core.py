@@ -10,7 +10,7 @@ from reelbot.caption import build_caption
 from reelbot.recipes import RecipeResult
 from reelbot.recipes.climate_then_now import _permutation_p, _verdict
 from reelbot.summary import _place
-from reelbot.tts import number_to_words, spell_numbers
+from reelbot.tts import number_to_words, spell_numbers, year_to_words
 from reelbot.verify import RecountMismatch, _recount_climate, _recount_weather_days
 from reelbot.writer import Package, _numbers, _valid_order, _with_rounding
 
@@ -47,7 +47,11 @@ class Voice(unittest.TestCase):
         self.assertEqual(number_to_words(1044), "one thousand and forty-four")
         self.assertEqual(number_to_words(3653), "three thousand six hundred and fifty-three")
         self.assertEqual(spell_numbers("it was 37.3 percent"), "it was thirty-seven point three percent")
-        self.assertEqual(spell_numbers("from 2016 to 2025"), "from 2016 to 2025")  # years stay years
+        self.assertEqual(spell_numbers("from 1986 to 2016"), "from nineteen eighty-six to twenty sixteen")
+        self.assertEqual(spell_numbers("the 1980s"), "the nineteen eighties")
+        self.assertEqual([year_to_words(y) for y in (2005, 1905, 2000, 1900)],
+                         ["two thousand and five", "nineteen oh five", "two thousand", "nineteen hundred"])
+        self.assertEqual(spell_numbers("1,044 days"), "one thousand and forty-four days")  # counts aren't years
 
 
 class Guardrails(unittest.TestCase):
