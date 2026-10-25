@@ -4,10 +4,10 @@ compatibility_date = "2026-10-01"
 
 [vars]
 TELEGRAM_CHAT_ID = "987667227"
-GITHUB_REPO = "shanbhag003/proof-lab-reels"
+GITHUB_REPO = "shanbhag003/clearcut-data"
 
 [[r2_buckets]]
 binding = "BUCKET"
-bucket_name = "proof-lab-reels"
+bucket_name = "proof-lab-reels" # the R2 bucket kept its original name
 
 # Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET, GITHUB_TOKEN
