@@ -1,0 +1,90 @@
+"""Where drafts and state live: Cloudflare R2 in CI (free 10 GB), a local folder otherwise.
+
+Layout:
+  state.json              topic queue, telegram offset, counters, IG token
+  drafts/<id>/draft.json  storyboard, facts, caption, status
+  drafts/<id>/reel.mp4
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+from . import config
+
+
+class LocalStore:
+    def __init__(self, root: Path = config.LOCAL_STORE_DIR):
+        self.root = root
+
+    def get_json(self, key: str, default: Any = None) -> Any:
+        path = self.root / key
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+    def put_json(self, key: str, data: Any) -> None:
+        path = self.root / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def put_file(self, key: str, src: Path) -> None:
+        path = self.root / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, path)
+
+    def get_file(self, key: str, dest: Path) -> Path:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.root / key, dest)
+        return dest
+
+    def public_url(self, key: str, expires: int = 6 * 3600) -> str:
+        raise RuntimeError("Publishing needs a public video URL; configure R2 (see README).")
+
+
+class R2Store:
+    def __init__(self):
+        import boto3
+
+        self.bucket = config.env("R2_BUCKET")
+        self.s3 = boto3.client(
+            "s3",
+            endpoint_url=f"https://{config.env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com",
+            aws_access_key_id=config.env("R2_ACCESS_KEY_ID"),
+            aws_secret_access_key=config.env("R2_SECRET_ACCESS_KEY"),
+            region_name="auto",
+        )
+
+    def get_json(self, key: str, default: Any = None) -> Any:
+        try:
+            body = self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except self.s3.exceptions.NoSuchKey:
+            return default
+        return json.loads(body)
+
+    def put_json(self, key: str, data: Any) -> None:
+        self.s3.put_object(
+            Bucket=self.bucket,
+            Key=key,
+            Body=json.dumps(data, indent=2, ensure_ascii=False).encode(),
+            ContentType="application/json",
+        )
+
+    def put_file(self, key: str, src: Path) -> None:
+        self.s3.upload_file(str(src), self.bucket, key)
+
+    def get_file(self, key: str, dest: Path) -> Path:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        self.s3.download_file(self.bucket, key, str(dest))
+        return dest
+
+    def public_url(self, key: str, expires: int = 6 * 3600) -> str:
+        """A time-limited link Instagram/YouTube can fetch; the bucket itself stays private."""
+        return self.s3.generate_presigned_url(
+            "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=expires
+        )
+
+
+def get_store():
+    return R2Store() if config.env("R2_BUCKET") else LocalStore()

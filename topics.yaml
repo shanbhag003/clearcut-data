@@ -1,0 +1,33 @@
+# The topic queue. `make` takes the first topic that hasn't been drafted yet.
+# Every topic names a recipe (pipeline/reelbot/recipes) and that recipe's params.
+# `ideas` proposes more topics via Telegram; approved ones are queued automatically.
+
+- id: london-weekend-rain
+  recipe: weather_days
+  claim: Does it really rain more on weekends in London?
+  params: { city: London, country: GB, group: weekend, hook: "Does it really rain more *on weekends* in London?" }
+
+- id: uk-bank-holiday-rain
+  recipe: weather_days
+  claim: Is it always raining on bank holidays in Manchester?
+  params:
+    city: Manchester
+    country: GB
+    group: public_holidays
+    subdiv: ENG
+    years: 30
+    hook: Is it *always* raining on bank holidays in Manchester?
+
+- id: mumbai-monday-rain
+  recipe: weather_days
+  claim: Do Mondays in Mumbai get more rain?
+  params: { city: Mumbai, country: IN, group: monday }
+
+- id: seattle-weekend-rain
+  recipe: weather_days
+  claim: Does Seattle save its rain for the weekend?
+  params:
+    city: Seattle
+    country: US
+    group: weekend
+    hook: Does Seattle *save its rain* for the weekend?

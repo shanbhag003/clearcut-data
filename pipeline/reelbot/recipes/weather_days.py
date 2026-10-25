@@ -1,0 +1,237 @@
+"""Does it rain more on <some kind of day> in <city>?
+
+Data: Open-Meteo historical archive (ERA5 reanalysis), daily precipitation.
+A "rainy day" uses the standard meteorological wet-day threshold of 1 mm.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+import holidays
+import requests
+
+from ..stats import format_p, two_proportion_test, verdict_for_claim
+from . import RecipeResult, recipe
+
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+SHORT = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+NUMBER_WORDS = {5: "five", 10: "ten", 15: "fifteen", 20: "twenty", 25: "twenty-five", 30: "thirty"}
+
+
+def _geocode(city: str, country: str | None) -> dict[str, Any]:
+    r = requests.get(
+        "https://geocoding-api.open-meteo.com/v1/search",
+        params={"name": city, "count": 10, "language": "en"},
+        timeout=30,
+    )
+    r.raise_for_status()
+    results = r.json().get("results") or []
+    if country:
+        results = [x for x in results if x.get("country_code", "").upper() == country.upper()]
+    if not results:
+        raise ValueError(f"Could not find city '{city}' ({country})")
+    return max(results, key=lambda x: x.get("population") or 0)
+
+
+def _daily_rain(lat: float, lon: float, start: dt.date, end: dt.date) -> list[tuple[dt.date, float]]:
+    r = requests.get(
+        "https://archive-api.open-meteo.com/v1/archive",
+        params={
+            "latitude": lat,
+            "longitude": lon,
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "daily": "precipitation_sum",
+            "timezone": "auto",
+        },
+        timeout=60,
+    )
+    r.raise_for_status()
+    daily = r.json()["daily"]
+    return [
+        (dt.date.fromisoformat(t), mm)
+        for t, mm in zip(daily["time"], daily["precipitation_sum"])
+        if mm is not None
+    ]
+
+
+def _group(params: dict[str, Any], country: str, years: range):
+    """Returns (predicate, singular label, plural label)."""
+    group = params["group"].lower()
+    if group == "weekend":
+        return (lambda d: d.weekday() >= 5), "weekend day", "weekend days"
+    if group in WEEKDAYS:
+        idx = WEEKDAYS.index(group)
+        name = group.capitalize()
+        return (lambda d: d.weekday() == idx), name, f"{name}s"
+    if group == "public_holidays":
+        days = holidays.country_holidays(country, subdiv=params.get("subdiv"), years=years)
+        label = params.get("holiday_label", "bank holiday")
+        return (lambda d: d in days), label, f"{label}s"
+    if group == "friday13":
+        return (lambda d: d.weekday() == 4 and d.day == 13), "Friday the 13th", "Fridays the 13th"
+    raise ValueError(f"Unknown group '{group}'")
+
+
+@recipe(
+    "weather_days",
+    "Tests 'it rains more/less on <group> in <city>' using 10+ years of daily rainfall. "
+    "params: city (str), country (ISO-2), group (weekend | monday..sunday | public_holidays | friday13), "
+    "direction (more | less), years (int, default 10), optional subdiv (holiday region, e.g. ENG).",
+)
+def weather_days(params: dict[str, Any]) -> RecipeResult:
+    years_n = int(params.get("years", 10))
+    threshold = float(params.get("threshold_mm", 1.0))
+    direction = 1 if params.get("direction", "more") == "more" else -1
+    place = _geocode(params["city"], params.get("country"))
+    city = place["name"]
+    country = place["country_code"]
+
+    end = dt.date(dt.date.today().year - 1, 12, 31)
+    start = dt.date(end.year - years_n + 1, 1, 1)
+    days = _daily_rain(place["latitude"], place["longitude"], start, end)
+    in_group, singular, plural = _group(params, country, range(start.year, end.year + 1))
+
+    group_days = [(d, mm) for d, mm in days if in_group(d)]
+    other_days = [(d, mm) for d, mm in days if not in_group(d)]
+    if len(group_days) < 5:
+        raise ValueError(f"Only {len(group_days)} {plural} in range; not enough to test")
+    hits_g = sum(mm >= threshold for _, mm in group_days)
+    hits_o = sum(mm >= threshold for _, mm in other_days)
+    test = two_proportion_test(hits_g, len(group_days), hits_o, len(other_days))
+    verdict, confidence = verdict_for_claim(test, direction)
+
+    rate_g, rate_o = test.rate_a * 100, test.rate_b * 100
+    diff_pts = abs(rate_g - rate_o)
+    more_or_fewer = "more" if rate_g >= rate_o else "fewer"
+    claim_word = "more" if direction == 1 else "less"
+    years_word = NUMBER_WORDS.get(years_n, str(years_n))
+    total_rainy = hits_g + hits_o
+
+    # --- the chart: every weekday, or group vs everything else ---
+    if params["group"].lower() == "weekend" or params["group"].lower() in WEEKDAYS:
+        bars = []
+        for i, short in enumerate(SHORT):
+            sel = [mm for d, mm in days if d.weekday() == i]
+            bars.append(
+                {
+                    "label": short,
+                    "value": round(100 * sum(mm >= threshold for mm in sel) / len(sel), 1),
+                    "highlight": in_group(start + dt.timedelta(days=(i - start.weekday()) % 7)),
+                }
+            )
+        bars_headline = "Rainy days, *by weekday*"
+    else:
+        bars = [
+            {"label": "THEM", "value": round(rate_g, 1), "highlight": True},
+            {"label": "REST", "value": round(rate_o, 1)},
+        ]
+        bars_headline = f"*{plural.capitalize()}* vs every other day"
+
+    if verdict in ("TRUE", "MOSTLY TRUE"):
+        verdict_headline = f"{plural.capitalize()} *are* rainier." if direction == 1 else f"{plural.capitalize()} *are* drier."
+        verdict_line = f"So yes. In {city}, {plural} really do get {more_or_fewer} rain."
+    elif verdict == "MYTH":
+        verdict_headline = f"{plural.capitalize()} are *not* {'rainier' if direction == 1 else 'drier'}."
+        verdict_line = (
+            f"Verdict: myth. The difference is {diff_pts:.1f} points, which is no bigger than random chance."
+            if test.p_value >= 0.05
+            else f"Verdict: myth. If anything, it's the other way round."
+        )
+    else:
+        verdict_headline = "Not enough data *to say*."
+        verdict_line = f"Verdict: inconclusive. There just aren't enough {plural} to be sure either way."
+
+    hook_headline = params.get("hook") or f"Does it really rain {claim_word} *on {plural}* in {city}?"
+    scenes: list[dict[str, Any]] = [
+        {
+            "type": "hook",
+            "kicker": params.get("kicker", "Hypothesis"),
+            "headline": hook_headline,
+            "narration": hook_headline.replace("*", ""),
+        },
+        {
+            "type": "counters",
+            "headline": f"We checked *{years_word} years* of {city} weather.",
+            "items": [
+                {"value": len(days), "label": "DAYS ANALYSED"},
+                {"value": len(group_days), "label": plural.upper()},
+                {"value": total_rainy, "label": f"RAINY DAYS (≥{threshold:g} MM)"},
+            ],
+            "narration": (
+                f"We pulled {years_word} years of daily rainfall for {city}. "
+                f"That's {len(days):,} days, including {len(group_days):,} {plural}."
+            ),
+        },
+        {
+            "type": "bars",
+            "headline": bars_headline,
+            "unit": "%",
+            "decimals": 1,
+            "bars": bars,
+            "note": f"SHARE OF DAYS WITH {threshold:g} MM+ OF RAIN",
+            "narration": (
+                f"On {plural}, it rained {rate_g:.1f} percent of the time. "
+                f"On every other day, {rate_o:.1f} percent."
+            ),
+        },
+        {
+            "type": "waffle",
+            "headline": f"Out of *100 {plural}*",
+            "total": 100,
+            "filled": round(rate_g),
+            "filledLabel": "RAINY",
+            "emptyLabel": "DRY",
+            "narration": f"Picture 100 {plural}. About {round(rate_g)} of them are wet.",
+        },
+        {
+            "type": "stat",
+            "headline": "The real difference?",
+            "stat": {"value": round(diff_pts, 1), "decimals": 1, "suffix": " pts", "label": f"{more_or_fewer.upper()} RAINY DAYS THAN USUAL"},
+            "narration": f"The gap is just {diff_pts:.1f} percentage points." if diff_pts < 3 else f"That's a gap of {diff_pts:.1f} percentage points.",
+        },
+        {
+            "type": "verdict",
+            "verdict": verdict,
+            "confidence": confidence,
+            "headline": verdict_headline,
+            "sample": f"N = {len(days):,} DAYS · P = {format_p(test.p_value)}",
+            "source": "OPEN-METEO HISTORICAL WEATHER (ERA5)",
+            "narration": verdict_line,
+        },
+        {
+            "type": "cta",
+            "headline": "What should we *test next?*",
+            "subline": "COMMENT A CLAIM BELOW ↓",
+            "narration": "What should we test next? Drop a claim in the comments.",
+        },
+    ]
+
+    facts = {
+        "Location": f"{city}, {country} ({place['latitude']:.2f}, {place['longitude']:.2f})",
+        "Period": f"{start} to {end}",
+        "Days analysed": f"{len(days):,}",
+        f"{plural.capitalize()}": f"{len(group_days):,} ({hits_g:,} rainy)",
+        "Other days": f"{len(other_days):,} ({hits_o:,} rainy)",
+        f"Rainy rate, {plural}": f"{rate_g:.2f}%",
+        "Rainy rate, other days": f"{rate_o:.2f}%",
+        "Difference": f"{rate_g - rate_o:+.2f} pts",
+        "p-value (two-proportion z)": format_p(test.p_value),
+        "Min. detectable effect (80% power)": f"{test.mde * 100:.1f} pts",
+        "Verdict / confidence": f"{verdict} / {confidence}",
+        "Rainy-day threshold": f">= {threshold:g} mm",
+    }
+    return RecipeResult(
+        scenes=scenes,
+        facts=facts,
+        sources=[
+            "Open-Meteo Historical Weather API (ERA5 reanalysis), open-meteo.com",
+            *(["Public holidays: python-holidays"] if params["group"] == "public_holidays" else []),
+        ],
+        verdict=verdict,
+        confidence=confidence,
+        summary=f"{rate_g:.1f}% of {plural} were rainy vs {rate_o:.1f}% of other days ({len(days):,} days, {start.year}-{end.year}).",
+        hashtags=["#weather", "#mythbusting", "#datavisualization", f"#{city.replace(' ', '').lower()}"],
+    )

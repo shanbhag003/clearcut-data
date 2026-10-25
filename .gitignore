@@ -1,0 +1,8 @@
+.env
+pipeline/.venv/
+pipeline/.store/
+pipeline/models/
+__pycache__/
+video/node_modules/
+video/out/
+video/public/runs/

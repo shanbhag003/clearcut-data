@@ -1,0 +1,54 @@
+{
+  "id": "sample",
+  "label": "HYPOTHESIS #000",
+  "brand": "proof.lab",
+  "scenes": [
+    { "type": "hook", "kicker": "Sample data, layout preview only", "headline": "Does it really rain more *on weekends?*", "narration": "" },
+    {
+      "type": "counters",
+      "headline": "We checked *ten years* of weather.",
+      "items": [
+        { "value": 3653, "label": "DAYS ANALYSED" },
+        { "value": 1044, "label": "WEEKEND DAYS" }
+      ],
+      "narration": ""
+    },
+    {
+      "type": "bars",
+      "headline": "Rainy days, *by weekday*",
+      "unit": "%",
+      "decimals": 1,
+      "bars": [
+        { "label": "MON", "value": 31.2 },
+        { "label": "TUE", "value": 30.4 },
+        { "label": "WED", "value": 32.0 },
+        { "label": "THU", "value": 31.5 },
+        { "label": "FRI", "value": 30.9 },
+        { "label": "SAT", "value": 31.8, "highlight": true },
+        { "label": "SUN", "value": 31.1, "highlight": true }
+      ],
+      "note": "RAINY DAY = 1 MM OR MORE",
+      "narration": ""
+    },
+    {
+      "type": "waffle",
+      "headline": "Out of *100 weekends*…",
+      "total": 100,
+      "filled": 31,
+      "filledLabel": "RAINY",
+      "emptyLabel": "DRY",
+      "narration": ""
+    },
+    { "type": "stat", "headline": "The weekend penalty?", "stat": { "value": 0.2, "decimals": 1, "suffix": " pts", "label": "MORE RAINY DAYS THAN WEEKDAYS" }, "narration": "" },
+    {
+      "type": "verdict",
+      "verdict": "MYTH",
+      "confidence": "HIGH",
+      "headline": "Weekends are *not* rainier.",
+      "sample": "N = 3,653 DAYS · P = 0.81",
+      "source": "OPEN-METEO HISTORICAL ARCHIVE",
+      "narration": ""
+    },
+    { "type": "cta", "headline": "What should we *test next?*", "subline": "COMMENT A CLAIM BELOW ↓", "narration": "" }
+  ]
+}

@@ -1,0 +1,47 @@
+"""A recipe turns a topic (claim + parameters) into tested facts and a draft storyboard.
+
+Recipes are deterministic code: they fetch data, run the test and write the
+template narration. The LLM may only reword narration afterwards (see writer.py).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+
+@dataclass
+class RecipeResult:
+    scenes: list[dict[str, Any]]
+    # Human-readable fact sheet shown at review time: label -> value.
+    facts: dict[str, str]
+    sources: list[str]
+    verdict: str
+    confidence: str
+    summary: str
+    hashtags: list[str] = field(default_factory=list)
+
+
+Recipe = Callable[[dict[str, Any]], RecipeResult]
+
+_REGISTRY: dict[str, Recipe] = {}
+# One-line descriptions the idea generator uses to propose valid topics.
+CATALOG: dict[str, str] = {}
+
+
+def recipe(name: str, description: str) -> Callable[[Recipe], Recipe]:
+    def register(fn: Recipe) -> Recipe:
+        _REGISTRY[name] = fn
+        CATALOG[name] = description
+        return fn
+
+    return register
+
+
+def run_recipe(name: str, params: dict[str, Any]) -> RecipeResult:
+    if name not in _REGISTRY:
+        raise KeyError(f"Unknown recipe '{name}'. Known: {', '.join(_REGISTRY)}")
+    return _REGISTRY[name](params)
+
+
+from . import weather_days  # noqa: E402,F401  (registers itself)
