@@ -3,15 +3,22 @@
 Short vertical videos that test popular claims with real data, made daily on free tiers.
 
 ```
-topics.yaml / LLM ideas ──► recipe (fetch data, run the test, template narration)
-   ──► LLM rewrite (rejected if it adds any number) ──► Kokoro voice per scene
-   ──► Remotion render (1080×1920 MP4) ──► R2 + Telegram (video + fact sheet + buttons)
-   ──► you tap Approve ──► hourly job publishes to Instagram Reels + YouTube Shorts
+topic (topics.yaml, weekly ideas, or /topic in Telegram)
+  ──► recipe: fetch data, run the test, write the method + limits (code, not AI)
+  ──► writer agent ⇄ reviewer agent (up to 3 rounds; numbers locked by code)
+  ──► Kokoro voice ──► frames rendered ──► visual reviewer checks layout ──► final render + cover
+  ──► Telegram: cover, video, exact caption + hashtags, fact sheet, agent notes
+  ──► ✅ Approve / 🚀 Publish now / ✏️ Request changes (type why → revised and re-sent) / 🗑 Drop
+  ──► Instagram Reels (with cover) + YouTube Shorts
 ```
+
+Telegram taps reach a Cloudflare Worker (`worker/`), which stores them in R2 and wakes the
+`Bot` workflow within seconds. Commands: `/topic <claim>`, `/queue`, `/wishlist`, `/make`, `/help`.
 
 | Piece | Where | Free tier |
 |---|---|---|
-| Schedules + rendering | GitHub Actions | unlimited on a public repo, 2,000 min/month private (this uses ~500) |
+| Schedules + rendering | GitHub Actions | unlimited on a public repo, 2,000 min/month private |
+| Instant Telegram replies | Cloudflare Worker (`worker/`) | 100k requests/day free |
 | Video template | `video/` (Remotion, React) | free for individuals / teams ≤ 3 |
 | Data + stats | `pipeline/reelbot/recipes/` | Open-Meteo, more sources per recipe |
 | Narration polish, ideas | Claude via your Pro plan (Gemini/Groq optional fallbacks) | no extra cost |
@@ -31,12 +38,12 @@ cd pipeline && py -3 -m venv .venv && .venv/Scripts/pip install -r requirements.
 ```
 
 ```bash
-cd pipeline && .venv/Scripts/python -m reelbot make --no-llm --no-notify
+cd pipeline && .venv/Scripts/python -m reelbot make --no-notify
 ```
 
 The MP4 lands in `video/out/`. To tweak the design live: `cd video && npm run studio`.
 
-Commands: `make [--topic ID] [--no-llm] [--no-notify]`, `poll`, `ideas [-n 5]`.
+Commands: `make [--topic ID] [--no-notify]`, `inbox`, `work`, `poll`, `ideas [-n 5]`, `check`.
 
 ## Go live (one-time setup, ~1 hour)
 

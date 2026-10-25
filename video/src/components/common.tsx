@@ -65,14 +65,27 @@ export const Header: React.FC<{ brand: string; label: string; progress: number }
 );
 
 /** Headline with an optional *accent* phrase; words rise in one after another. */
-export const Headline: React.FC<{ text: string; size?: number; delay?: number; align?: "left" | "center" }> = ({
-  text,
-  size = 92,
-  delay = 0,
-  align = "left",
-}) => {
+// Space Grotesk averages ~0.55em per character; content is 912px wide.
+const CONTENT_WIDTH = 912;
+const fitSize = (text: string, size: number, maxLines: number) => {
+  const chars = text.replace(/\*/g, "").length;
+  const fits = (CONTENT_WIDTH / (0.55 * size)) * maxLines;
+  return chars > fits ? Math.floor((CONTENT_WIDTH * maxLines) / (0.55 * chars)) : size;
+};
+
+/** Headline with an optional *accent* phrase; words rise in one after another.
+ * Long text shrinks to stay within `maxLines`; `still` skips the animation (covers). */
+export const Headline: React.FC<{
+  text: string;
+  size?: number;
+  delay?: number;
+  align?: "left" | "center";
+  maxLines?: number;
+  still?: boolean;
+}> = ({ text, size: requested = 92, delay = 0, align = "left", maxLines = 4, still = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const size = fitSize(text, requested, maxLines);
   const parts = text.split("*");
   let wordIndex = 0;
   return (
@@ -92,7 +105,8 @@ export const Headline: React.FC<{ text: string; size?: number; delay?: number; a
           .split(" ")
           .filter(Boolean)
           .map((word) => {
-            const p = spring({ frame: frame - delay - wordIndex++ * 3, fps, config: { damping: 16 } });
+            const p = still ? 1 : spring({ frame: frame - delay - wordIndex++ * 3, fps, config: { damping: 16 } });
+            if (still) wordIndex++;
             return (
               <span
                 key={`${i}-${wordIndex}`}

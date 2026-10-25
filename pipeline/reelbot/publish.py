@@ -41,11 +41,14 @@ def instagram_token(state: dict[str, Any]) -> str | None:
     return token
 
 
-def publish_instagram(token: str, video_url: str, caption: str) -> str:
+def publish_instagram(token: str, video_url: str, caption: str, cover_url: str | None = None) -> str:
     user = config.env("IG_USER_ID", "me")
+    data = {"media_type": "REELS", "video_url": video_url, "caption": caption[:2200], "share_to_feed": "true", "access_token": token}
+    if cover_url:
+        data["cover_url"] = cover_url  # the designed cover instead of a random frame
     r = requests.post(
         f"{IG_API}/{user}/media",
-        data={"media_type": "REELS", "video_url": video_url, "caption": caption[:2200], "share_to_feed": "true", "access_token": token},
+        data=data,
         timeout=60,
     )
     _check(r)

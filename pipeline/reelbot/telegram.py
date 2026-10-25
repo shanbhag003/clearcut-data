@@ -48,6 +48,11 @@ def send_video(path: Path, caption: str, markup: dict | None = None) -> dict:
         )
 
 
+def send_photo(path: Path, caption: str) -> dict:
+    with open(path, "rb") as f:
+        return _call("sendPhoto", files={"photo": (path.name, f, "image/jpeg")}, chat_id=config.env("TELEGRAM_CHAT_ID"), caption=caption[:1024])
+
+
 def get_updates(offset: int | None) -> list[dict]:
     return _call("getUpdates", offset=offset, timeout=0, allowed_updates=["callback_query", "message"])
 

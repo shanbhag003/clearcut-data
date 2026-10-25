@@ -17,15 +17,18 @@ class LLMUnavailable(RuntimeError):
     pass
 
 
-def _claude(prompt: str) -> str:
+def _claude(prompt: str, read_dir: str | None = None) -> str:
     """Claude Code in print mode. Locally it uses your logged-in subscription; in CI it
-    uses CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`). No tools, one answer."""
+    uses CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`). No tools, one answer,
+    except that `read_dir` lets it open images there (the visual review)."""
     exe = shutil.which("claude")
     if not exe:
         raise LLMUnavailable("Claude Code CLI not installed")
+    tools = ["--tools", "Read", "--allowedTools", "Read"] if read_dir else ["--tools", ""]
     proc = subprocess.run(
-        [exe, "-p", "--output-format", "json", "--tools", "", "--no-session-persistence",
+        [exe, "-p", "--output-format", "json", *tools, "--no-session-persistence",
          "--model", config.CLAUDE_MODEL],
+        cwd=read_dir,
         input=prompt + "\n\nReply with the JSON only.",
         capture_output=True,
         text=True,
@@ -77,14 +80,28 @@ def _groq(prompt: str) -> str:
     return r.json()["choices"][0]["message"]["content"]
 
 
+def _parse(text: str) -> dict | list:
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip()).strip()
+    text = text[text.find("{"):text.rfind("}") + 1] or text
+    return json.loads(text)
+
+
+def look_json(prompt: str, image_dir: str) -> dict | list:
+    """Claude only: answers about the images in `image_dir`."""
+    try:
+        return _parse(_claude(prompt, read_dir=image_dir))
+    except LLMUnavailable:
+        raise
+    except Exception as e:
+        raise LLMUnavailable(f"visual review failed: {e}")
+
+
 def complete_json(prompt: str) -> dict | list:
     errors = []
     for provider in (_claude, _gemini, _groq):
         try:
             text = provider(prompt)
-            text = re.sub(r"^```(?:json)?|```$", "", text.strip()).strip()
-            text = text[text.find("{"):text.rfind("}") + 1] or text
-            return json.loads(text)
+            return _parse(text)
         except LLMUnavailable as e:
             errors.append(str(e))
         except Exception as e:  # rate limit, bad JSON, outage: try the next provider

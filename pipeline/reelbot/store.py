@@ -3,8 +3,9 @@
 Layout:
   state.json              topic queue, telegram offset, counters, IG token
   drafts/<id>.json        storyboard, facts, caption, status (kept forever, ~5 KB each)
-  videos/<id>.mp4         the reel; an R2 lifecycle rule deletes these after 30 days,
-                          by which time they live on Instagram/YouTube
+  videos/<id>.mp4         the reel, and videos/<id>-cover.jpg its cover; an R2 lifecycle rule
+                          deletes videos/ after 30 days, by which time they live on Instagram/YouTube
+  inbox/<update>.json     Telegram updates written by the Cloudflare Worker, deleted once handled
 """
 
 from __future__ import annotations
@@ -40,6 +41,13 @@ class LocalStore:
 
     def exists(self, key: str) -> bool:
         return (self.root / key).exists()
+
+    def list_keys(self, prefix: str) -> list[str]:
+        base = self.root / prefix
+        return [p.relative_to(self.root).as_posix() for p in base.rglob("*") if p.is_file()] if base.exists() else []
+
+    def delete(self, key: str) -> None:
+        (self.root / key).unlink(missing_ok=True)
 
     def put_file(self, key: str, src: Path) -> None:
         path = self.root / key
@@ -90,8 +98,17 @@ class R2Store:
         except self.s3.exceptions.ClientError:
             return False
 
+    def list_keys(self, prefix: str) -> list[str]:
+        pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
+        return [o["Key"] for page in pages for o in page.get("Contents", [])]
+
+    def delete(self, key: str) -> None:
+        self.s3.delete_object(Bucket=self.bucket, Key=key)
+
     def put_file(self, key: str, src: Path) -> None:
-        self.s3.upload_file(str(src), self.bucket, key, ExtraArgs={"ContentType": "video/mp4"} if key.endswith(".mp4") else None)
+        types = {".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png"}
+        content_type = types.get(Path(key).suffix)
+        self.s3.upload_file(str(src), self.bucket, key, ExtraArgs={"ContentType": content_type} if content_type else None)
 
     def get_file(self, key: str, dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)

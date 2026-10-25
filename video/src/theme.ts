@@ -15,7 +15,7 @@ export const colors = {
   bg: "#0E0F0B",
   grid: "rgba(243, 238, 227, 0.05)",
   ink: "#F3EEE3",
-  muted: "rgba(243, 238, 227, 0.55)",
+  muted: "rgba(243, 238, 227, 0.74)",
   faint: "rgba(243, 238, 227, 0.14)",
   accent: "#C8F53C",
   false: "#FF6B57",

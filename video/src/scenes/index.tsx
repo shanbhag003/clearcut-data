@@ -62,7 +62,7 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
           const start = 12 + i * 5;
           const p = interpolate(frame, [start, start + 28], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           const eased = 1 - Math.pow(1 - p, 3);
-          const color = bar.highlight ? colors.accent : colors.faint;
+          const color = bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.26)";
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 24, opacity: Math.min(1, p * 4) }}>
               <Mono size={34} color={bar.highlight ? colors.ink : colors.muted} style={{ width: 120 }}>
@@ -87,7 +87,7 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
           );
         })}
       </div>
-      {scene.note ? <Mono size={28}>{scene.note}</Mono> : null}
+      {scene.note ? <Mono size={30}>{scene.note}</Mono> : null}
     </Content>
   );
 };
@@ -97,7 +97,7 @@ const Waffle: React.FC<{ scene: WaffleScene }> = ({ scene }) => {
   const cols = 10;
   const cells = Array.from({ length: Math.min(scene.total, 200) });
   const fillProgress = interpolate(frame, [15, 15 + 40], [0, scene.filled], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const cell = 76;
+  const cell = 64;
   return (
     <Content>
       <Headline text={scene.headline} />
@@ -124,7 +124,7 @@ const Waffle: React.FC<{ scene: WaffleScene }> = ({ scene }) => {
         <Legend color={colors.accent} label={scene.filledLabel} />
         <Legend color={colors.faint} label={scene.emptyLabel} />
       </div>
-      {scene.note ? <Mono size={28}>{scene.note}</Mono> : null}
+      {scene.note ? <Mono size={30}>{scene.note}</Mono> : null}
     </Content>
   );
 };
@@ -206,8 +206,8 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
             ))}
           </div>
         </div>
-        <Mono size={28}>{scene.sample}</Mono>
-        <Mono size={24}>SOURCE · {scene.source}</Mono>
+        <Mono size={32} color={colors.ink}>{scene.sample}</Mono>
+        <Mono size={28}>SOURCE · {scene.source}</Mono>
       </div>
     </Content>
   );

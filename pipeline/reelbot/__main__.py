@@ -1,9 +1,18 @@
-"""CLI: python -m reelbot <make|poll|ideas|check> [options]"""
+"""CLI: python -m reelbot <make|inbox|work|poll|ideas|check> [options]"""
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+
+
+def _github_output(**values: str) -> None:
+    """Lets a workflow decide whether to start the (slower) render job."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.writelines(f"{k}={v}\n" for k, v in values.items())
 
 
 def main() -> None:
@@ -11,10 +20,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="reelbot")
     sub = parser.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("make", help="produce one draft reel and send it for review")
-    m.add_argument("--topic", help="topic id from topics.yaml (default: next queued)")
-    m.add_argument("--no-llm", action="store_true", help="keep template narration")
+    m.add_argument("--topic", help="topic id (default: next queued)")
     m.add_argument("--no-notify", action="store_true", help="don't send to Telegram")
-    sub.add_parser("poll", help="handle Telegram buttons and publish approved reels")
+    sub.add_parser("inbox", help="handle Telegram taps and messages (quick)")
+    sub.add_parser("work", help="run queued render jobs: new drafts and revisions")
+    sub.add_parser("poll", help="inbox + publish approved reels that are due")
     i = sub.add_parser("ideas", help="ask the LLM for new topics and send them to Telegram")
     i.add_argument("-n", type=int, default=5)
     sub.add_parser("check", help="test every configured service and report to Telegram")
@@ -23,11 +33,19 @@ def main() -> None:
     if args.cmd == "make":
         from .make import make
 
-        make(args.topic, use_llm=not args.no_llm, notify=not args.no_notify)
+        make(args.topic, notify=not args.no_notify)
+    elif args.cmd == "inbox":
+        from .bot import drain_inbox
+
+        _github_output(has_jobs=str(drain_inbox()).lower())
+    elif args.cmd == "work":
+        from .bot import work
+
+        work()
     elif args.cmd == "poll":
         from .review import poll
 
-        poll()
+        _github_output(has_jobs=str(poll()).lower())
     elif args.cmd == "ideas":
         from .ideas import propose
 

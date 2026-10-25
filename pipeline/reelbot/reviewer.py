@@ -1,0 +1,118 @@
+"""Reviewer agent: a separate Claude call whose only job is to find problems.
+
+It never sees the writer's reasoning, only the output and the fact sheet, and it
+is told to fail anything misleading. Its issues go back to the writer as feedback.
+The visual pass looks at one rendered frame per scene for layout problems.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from .llm import LLMUnavailable, complete_json, look_json
+from .recipes import RecipeResult
+from .writer import Package
+
+TEXT_PROMPT = """You are the strict fact-check and quality editor for clearcut.data, a channel whose whole reputation
+is being trustworthy. Review this draft video script and caption against the fact sheet. Your job is to find
+problems, but to be fair: a 45-second video cannot say everything. The caption carries the full method
+(p-value, sample sizes, limits), so the narration does not need to.
+
+BLOCKER (must be fixed before a human sees it):
+1. A sentence states or implies something the fact sheet does not support (causes, trends, "always/never").
+2. A number is used in the wrong context (e.g. one group's rate attributed to the other group).
+3. The verdict or tone overstates the evidence (sounds certain when confidence is LOW, calls a
+   non-significant gap "proof", or says two groups are "the same").
+
+SUGGESTION (worth improving, but not wrong):
+4. The hook is weak, the story does not flow, or wording is inconsistent.
+5. The caption opening is vague or missing key search words (topic, place).
+6. Hashtags are generic (#viral, #fyp), irrelevant, or not 3-5.
+
+List at most 5 issues, most important first. Do not raise an issue that is only a matter of taste.
+
+FACT SHEET
+{facts}
+VERDICT: {verdict} ({confidence} confidence)
+METHOD
+{method}
+
+{followup}
+DRAFT
+{draft}
+
+Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scene 2 narration" | "scene 0 headline" |
+"opening" | "hashtags", "problem": "...", "fix": "a concrete instruction for the writer"}}]}}
+"""
+
+VISUAL_PROMPT = """You are checking the layout of a 1080x1920 vertical video before it is published. The files
+{files} in the current folder are one frame per scene, after the animations finish. Open each image with the
+Read tool. Report only real problems a viewer would notice:
+- text cut off, overflowing the frame, or overlapping other elements
+- text too small or too low-contrast to read on a phone
+- an empty-looking or broken scene (missing chart, blank area where content should be)
+- anything inside the top 220px or bottom 420px (covered by Instagram's interface), apart from the small
+  brand line and progress bar at the top
+
+Mark text that is cut off, overlapping or covered by the interface as "blocker"; readability concerns as "suggestion".
+Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scene N", "problem": "...",
+"fix": "concrete change, e.g. shorten scene 2 headline to under 40 characters"}}]}}
+"""
+
+
+def _issues(out: Any) -> tuple[bool, list[str]]:
+    """(passed, issues). Passed means no blockers; suggestions are still returned."""
+    if not isinstance(out, dict):
+        return True, []
+    items = [i for i in out.get("issues", []) if isinstance(i, dict)]
+    issues = [
+        f"[{i.get('severity', 'suggestion')}] {i.get('where', '?')}: {i.get('problem', '')} -> {i.get('fix', '')}"
+        for i in items
+    ]
+    return not any(i.get("severity") == "blocker" for i in items), issues
+
+
+FOLLOWUP = """
+THIS IS A FOLLOW-UP REVIEW. Last round you raised these issues and the writer revised the draft:
+{previous}
+Now report ONLY (a) earlier blockers that are still not fixed, and (b) NEW blockers the edits introduced.
+Add at most one new suggestion. Do not re-litigate wording you did not object to before.
+"""
+
+
+def review_text(
+    result: RecipeResult,
+    scenes: list[dict[str, Any]],
+    package: Package,
+    previous_issues: list[str] | None = None,
+) -> tuple[bool, list[str]]:
+    draft = {
+        "scenes": [{"type": s["type"], "headline": s.get("headline", ""), "narration": s["narration"]} for s in scenes],
+        "opening": package.opening,
+        "hashtags": package.hashtags,
+    }
+    try:
+        out = complete_json(
+            TEXT_PROMPT.format(
+                facts="\n".join(f"{k}: {v}" for k, v in result.facts.items()),
+                verdict=result.verdict,
+                confidence=result.confidence,
+                method="\n".join(f"- {m}" for m in result.method),
+                followup=FOLLOWUP.format(previous="\n".join(previous_issues)) if previous_issues else "",
+                draft=json.dumps(draft, indent=1, ensure_ascii=False),
+            )
+        )
+    except LLMUnavailable as e:
+        return True, [f"(text review skipped: {e})"]
+    return _issues(out)
+
+
+def review_frames(frames_dir: Path) -> tuple[bool, list[str]]:
+    files = sorted(p.name for p in frames_dir.glob("scene-*.png"))
+    try:
+        out = look_json(VISUAL_PROMPT.format(files=", ".join(files)), str(frames_dir))
+    except LLMUnavailable as e:
+        return True, [f"(visual review skipped: {e})"]
+    return _issues(out)

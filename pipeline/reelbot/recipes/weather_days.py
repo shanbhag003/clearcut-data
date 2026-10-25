@@ -214,7 +214,8 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
         "Period": f"{start} to {end}",
         "Days analysed": f"{len(days):,}",
         f"{plural.capitalize()}": f"{len(group_days):,} ({hits_g:,} rainy)",
-        "Other days": f"{len(other_days):,} ({hits_o:,} rainy)",
+        "Other days": f"{len(other_days):,} ({hits_o:,} rainy)"
+        + (" — i.e. Monday to Friday" if params["group"].lower() == "weekend" else ""),
         f"Rainy rate, {plural}": f"{rate_g:.2f}%",
         "Rainy rate, other days": f"{rate_o:.2f}%",
         "Difference": f"{rate_g - rate_o:+.2f} pts",
@@ -233,5 +234,18 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
         verdict=verdict,
         confidence=confidence,
         summary=f"{rate_g:.1f}% of {plural} were rainy vs {rate_o:.1f}% of other days ({len(days):,} days, {start.year}-{end.year}).",
-        hashtags=["#weather", "#mythbusting", "#datavisualization", f"#{city.replace(' ', '').lower()}"],
+        hashtags=["#weather", "#mythbusting", f"#{city.replace(' ', '').lower()}"],
+        method=[
+            f"Data: daily rainfall for {city}, {country} ({place['latitude']:.2f}, {place['longitude']:.2f}), {start} to {end}",
+            f"Rainy day = {threshold:g} mm of rain or more (the standard meteorological 'wet day')",
+            f"Compared {len(group_days):,} {plural} ({hits_g:,} rainy) with {len(other_days):,} other days ({hits_o:,} rainy)",
+            f"Test: two-proportion z-test, p = {format_p(test.p_value)}"
+            + (" (a gap this size easily happens by chance)" if test.p_value >= 0.05 else " (unlikely to be chance)"),
+            f"With this sample we could detect a gap of {test.mde * 100:.1f} points or more",
+            *([f"Public holidays from the python-holidays calendar for {country}"] if params["group"] == "public_holidays" else []),
+        ],
+        limitations=[
+            "ERA5 is a ~25 km weather grid (reanalysis), not a single rain gauge",
+            "Counts rainy days, not how heavy the rain was or what time of day it fell",
+        ],
     )

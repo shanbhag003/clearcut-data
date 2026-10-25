@@ -1,5 +1,6 @@
 import React from "react";
 import { Composition, Still } from "remotion";
+import { Cover } from "./Cover";
 import { calculateMythTestMetadata, MythTest } from "./MythTest";
 import { ProfileImage, ProfilePreview } from "./ProfileImage";
 import { FPS, HEIGHT, WIDTH } from "./theme";
@@ -18,6 +19,7 @@ export const Root: React.FC = () => (
       defaultProps={sample as Storyboard}
       calculateMetadata={calculateMythTestMetadata}
     />
+    <Still id="Cover" component={Cover} width={WIDTH} height={HEIGHT} defaultProps={sample as Storyboard} />
     {(["slice", "monogram", "bars"] as const).map((variant) => (
       <Still
         key={variant}

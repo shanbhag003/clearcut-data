@@ -1,4 +1,8 @@
-"""Produce one draft reel: topic -> data -> narration -> voice -> render -> review queue."""
+"""Produce drafts: topic -> data -> writer/reviewer loop -> voice -> render -> visual check -> Telegram.
+
+`make` starts a new draft from the next topic; `revise` rebuilds a draft from your
+Telegram feedback. Both go through `produce`, so revisions get the same checks.
+"""
 
 from __future__ import annotations
 
@@ -6,17 +10,24 @@ import datetime as dt
 import json
 import shutil
 import subprocess
+from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 from . import config, telegram
-from .recipes import run_recipe
+from .caption import build_caption
+from .llm import LLMUnavailable, complete_json
+from .recipes import RecipeResult, run_recipe
+from .reviewer import review_frames, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
 from .tts import speak
-from .writer import polish
+from .writer import Package, default_package, write
 
 # Visual animations need this long even if the narration is short.
 MIN_SCENE_FRAMES = 75
+REVIEW_ROUNDS = 3
+MAX_REVISIONS = 5
 
 
 def pick_topic(state: dict[str, Any], topic_id: str | None) -> dict[str, Any]:
@@ -28,45 +39,150 @@ def pick_topic(state: dict[str, Any], topic_id: str | None) -> dict[str, Any]:
     for t in topics.values():
         if t["status"] == "queued":
             return t
-    raise SystemExit("No queued topics left. Add some to topics.yaml or run `ideas`.")
+    raise SystemExit("No queued topics left. Add some to topics.yaml, /topic in Telegram, or run `ideas`.")
 
 
-def build_caption(topic: dict[str, Any], result, label: str) -> str:
-    sources = "\n".join(f"• {s}" for s in result.sources)
-    tags = " ".join(dict.fromkeys(result.hashtags + ["#datascience", "#facts", "#explained"]))
-    return (
-        f"{topic['claim']}\n\n"
-        f"Verdict: {result.verdict} ({result.confidence.lower()} confidence)\n"
-        f"{result.summary}\n\n"
-        f"Data:\n{sources}\n\n"
-        f"{label} · Narration is AI-generated; every number comes from the data above.\n\n{tags}"
-    )
+def _label(state: dict[str, Any], result: RecipeResult, draft: dict[str, Any] | None) -> str:
+    """Public numbering counts published reels only, so dropped drafts leave no gaps."""
+    if draft and draft.get("label"):
+        return draft["label"]
+    published = sum(1 for s in state.get("drafts", {}).values() if s == "published")
+    return f"{result.format} #{published + 1:03d}"
 
 
-def render(draft_id: str, storyboard: dict[str, Any]) -> Any:
+def _voice(draft_id: str, scenes: list[dict[str, Any]]) -> None:
     run_dir = config.RUNS_DIR / draft_id
-    props = run_dir / "storyboard.json"
+    shutil.rmtree(run_dir, ignore_errors=True)
+    for i, scene in enumerate(scenes):
+        frames = speak(scene["narration"], run_dir / f"scene-{i}.wav")
+        scene["audio"] = f"runs/{draft_id}/scene-{i}.wav"
+        scene["durationInFrames"] = max(frames, MIN_SCENE_FRAMES)
+
+
+def _render(storyboard: dict[str, Any], out_dir: Path, stills_only: bool = False) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    props = out_dir / "storyboard.json"
     props.write_text(json.dumps(storyboard, indent=2, ensure_ascii=False), encoding="utf-8")
-    out = config.OUT_DIR / f"{draft_id}.mp4"
-    npx = shutil.which("npx") or "npx"
-    subprocess.run(
-        [npx, "remotion", "render", "src/index.ts", "MythTest", str(out), f"--props={props}"],
-        cwd=config.VIDEO_DIR,
-        check=True,
-    )
+    node = shutil.which("node") or "node"
+    cmd = [node, "scripts/render.mjs", str(props), str(out_dir)] + (["--stills-only"] if stills_only else [])
+    subprocess.run(cmd, cwd=config.VIDEO_DIR, check=True)
+
+
+def _carry_wording(fresh: list[dict[str, Any]], previous: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the last version's wording on top of freshly computed scene data."""
+    if [s["type"] for s in fresh] != [s["type"] for s in previous]:
+        return fresh
+    out = []
+    for new, old in zip(fresh, previous):
+        merged = dict(new, narration=old["narration"])
+        if "headline" in new and "headline" in old:
+            merged["headline"] = old["headline"]
+        out.append(merged)
     return out
 
 
-def make(topic_id: str | None = None, use_llm: bool = True, notify: bool = True) -> dict[str, Any]:
+def produce(
+    state: dict[str, Any],
+    topic: dict[str, Any],
+    draft_id: str,
+    feedback: list[str] | None = None,
+    previous: dict[str, Any] | None = None,
+    params_changed: bool = False,
+) -> tuple[dict[str, Any], Path]:
+    result = run_recipe(topic["recipe"], topic.get("params", {}))
+    scenes = result.scenes
+    package = default_package(topic, result)
+    if previous:
+        if not params_changed:
+            scenes = _carry_wording(scenes, previous["storyboard"]["scenes"])
+        package = Package(**previous["package"])
+    owner_feedback = list(feedback or [])
+    log: list[str] = []
+
+    # Writer <-> reviewer until the reviewer passes it (or we run out of rounds).
+    round_feedback = owner_feedback
+    issues: list[str] = []
+    for rnd in range(1, REVIEW_ROUNDS + 1):
+        scenes, package, notes = write(result, scenes, package, round_feedback or None)
+        log += [f"round {rnd} writer: {n}" for n in notes]
+        # From round 2 the reviewer checks its own earlier points instead of starting over.
+        ok, issues = review_text(result, scenes, package, previous_issues=issues or None)
+        log += [f"round {rnd} reviewer: {i}" for i in issues] or [f"round {rnd} reviewer: no issues"]
+        if ok and (not issues or rnd > 1):
+            break  # no blockers; suggestions get one pass, not an endless polish
+        round_feedback = owner_feedback + issues
+    else:
+        log.append(f"⚠️ reviewer still flags blockers after {REVIEW_ROUNDS} rounds; read the notes before approving")
+
+    label = _label(state, result, previous)
+    out_dir = config.OUT_DIR / draft_id
+    shutil.rmtree(out_dir, ignore_errors=True)
+    _voice(draft_id, scenes)
+    storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "scenes": scenes}
+
+    # Look at the actual frames before spending minutes on the full render.
+    _render(storyboard, out_dir, stills_only=True)
+    ok, issues = review_frames(out_dir / "frames")
+    log += [f"visual: {i}" for i in issues] or ["visual: passed"]
+    if not ok:
+        scenes, package, notes = write(result, scenes, package, owner_feedback + issues)
+        log += [f"visual fix writer: {n}" for n in notes]
+        _voice(draft_id, scenes)
+        storyboard["scenes"] = scenes
+    _render(storyboard, out_dir)
+
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    draft = {
+        **(previous or {}),
+        "id": draft_id,
+        "topic_id": topic["id"],
+        "status": "pending_review",
+        "version": (previous or {}).get("version", 0) + 1,
+        "created": (previous or {}).get("created", now),
+        "updated": now,
+        "title": topic["claim"],
+        "label": label,
+        "params": topic.get("params", {}),
+        "package": asdict(package),
+        "caption": build_caption(result, package, label),
+        "verdict": result.verdict,
+        "confidence": result.confidence,
+        "facts": result.facts,
+        "method": result.method,
+        "limitations": result.limitations,
+        "sources": result.sources,
+        "review_log": log,
+        "storyboard": storyboard,
+    }
+    return draft, out_dir
+
+
+def _save_and_send(store, state: dict[str, Any], draft: dict[str, Any], out_dir: Path, notify: bool) -> None:
+    did = draft["id"]
+    store.put_file(video_key(did), out_dir / "reel.mp4")
+    store.put_file(f"videos/{did}-cover.jpg", out_dir / "cover.jpg")
+    store.put_json(draft_key(did), draft)
+    state.setdefault("drafts", {})[did] = draft["status"]
+    store.put_json("state.json", state)
+    if notify and telegram.enabled():
+        send_preview(draft, out_dir)
+    print(f"Draft {did} v{draft['version']} ready: {out_dir / 'reel.mp4'}")
+
+
+def make(topic_id: str | None = None, notify: bool = True) -> dict[str, Any]:
     store = get_store()
     state = store.get_json("state.json", {})
     sync_topics(state)
     while True:
         topic = pick_topic(state, topic_id)
         print(f"Topic: {topic['id']} — {topic['claim']}")
+        number = state.get("counter", 0) + 1
+        draft_id = f"h{number:03d}"
         try:
-            result = run_recipe(topic["recipe"], topic.get("params", {}))
+            draft, out_dir = produce(state, topic, draft_id)
             break
+        except (LLMUnavailable, subprocess.CalledProcessError):
+            raise
         except Exception as e:  # bad params from an idea, data API hiccup: skip, don't stall the day
             topic["status"], topic["error"] = "failed", str(e)
             store.put_json("state.json", state)
@@ -75,64 +191,91 @@ def make(topic_id: str | None = None, use_llm: bool = True, notify: bool = True)
                 raise
             if telegram.enabled():
                 telegram.send_message(f"⚠️ Topic {topic['id']} failed: {e}\nTrying the next one.")
-    number = state.get("counter", 0) + 1
-    draft_id = f"h{number:03d}"
-    label = f"{result.format} #{number:03d}"
-
-    scenes, notes = polish(result.scenes) if use_llm else (result.scenes, ["LLM disabled"])
-    for n in notes:
-        print("  writer:", n)
-
-    run_dir = config.RUNS_DIR / draft_id
-    shutil.rmtree(run_dir, ignore_errors=True)
-    for i, scene in enumerate(scenes):
-        frames = speak(scene["narration"], run_dir / f"scene-{i}.wav")
-        scene["audio"] = f"runs/{draft_id}/scene-{i}.wav"
-        scene["durationInFrames"] = max(frames, MIN_SCENE_FRAMES)
-
-    storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "scenes": scenes}
-    video = render(draft_id, storyboard)
-
-    draft = {
-        "id": draft_id,
-        "topic_id": topic["id"],
-        "status": "pending_review",
-        "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "title": topic["claim"],
-        "caption": build_caption(topic, result, label),
-        "verdict": result.verdict,
-        "confidence": result.confidence,
-        "facts": result.facts,
-        "sources": result.sources,
-        "writer_notes": notes,
-        "storyboard": storyboard,
-    }
-    store.put_file(video_key(draft_id), video)
-    store.put_json(draft_key(draft_id), draft)
     state["counter"] = number
-    topic["status"] = "drafted"
-    topic["draft"] = draft_id
-    state.setdefault("drafts", {})[draft_id] = "pending_review"
-    store.put_json("state.json", state)
-
-    if notify and telegram.enabled():
-        send_for_review(draft, video)
-    print(f"Draft {draft_id} ready: {video}")
+    topic["status"], topic["draft"] = "drafted", draft_id
+    _save_and_send(store, state, draft, out_dir, notify)
     return draft
 
 
-def send_for_review(draft: dict[str, Any], video) -> None:
-    did = draft["id"]
-    telegram.send_video(
-        video,
-        f"{draft['storyboard']['label']}\n{draft['title']}\nVerdict: {draft['verdict']} ({draft['confidence']})",
-    )
+INTERPRET = """You turn a creator's feedback on a draft video into actions. The video tests the claim
+"{claim}" using the recipe "{recipe}" with params {params}.
+Recipe description: {catalog}
+
+Feedback: "{feedback}"
+
+Split it into:
+- "wording": instructions for the script/caption/hashtag writer (list of strings; empty if none)
+- "params": changed recipe params as an object with ONLY the keys that change (e.g. {{"years": 30}}), or null.
+  Only use params the recipe description lists.
+- "design": requests that need changes to the video template itself, like layout, colours, new chart types
+  (list of strings; empty if none)
+Return JSON: {{"wording": [...], "params": {{...}} | null, "design": [...]}}
+"""
+
+
+def revise(draft_id: str, feedback: str, notify: bool = True) -> dict[str, Any] | None:
+    from .recipes import CATALOG
+
+    store = get_store()
+    state = store.get_json("state.json", {})
+    previous = store.get_json(draft_key(draft_id))
+    topic = state["topics"][previous["topic_id"]]
+    if previous.get("version", 1) > MAX_REVISIONS:
+        telegram.send_message(f"{draft_id}: reached {MAX_REVISIONS} revisions. Approve it or Drop it.")
+        return None
+    try:
+        plan = complete_json(
+            INTERPRET.format(
+                claim=topic["claim"],
+                recipe=topic["recipe"],
+                params=json.dumps(topic.get("params", {})),
+                catalog=CATALOG[topic["recipe"]],
+                feedback=feedback,
+            )
+        )
+    except LLMUnavailable:
+        plan = {"wording": [feedback], "params": None, "design": []}
+    wording = [str(w) for w in plan.get("wording") or []]
+    design = [str(d) for d in plan.get("design") or []]
+    new_params = plan.get("params") if isinstance(plan.get("params"), dict) else None
+
+    if new_params:
+        topic["params"] = {**topic.get("params", {}), **new_params}
+    if design:
+        state.setdefault("design_notes", []).extend(f"{draft_id}: {d}" for d in design)
+    try:
+        draft, out_dir = produce(state, topic, draft_id, feedback=wording, previous=previous, params_changed=bool(new_params))
+    except (LLMUnavailable, subprocess.CalledProcessError):
+        raise
+    except Exception as e:
+        if new_params:  # the new data request didn't work; keep the old params
+            topic["params"] = previous["params"]
+        telegram.send_message(f"⚠️ {draft_id}: couldn't apply that ({e}). Try rewording the feedback.")
+        store.put_json("state.json", state)
+        return None
+    draft.setdefault("feedback_history", []).append({"version": previous.get("version", 1), "feedback": feedback})
+    draft["revision_plan"] = {"wording": wording, "params": new_params, "design": design}
+    _save_and_send(store, state, draft, out_dir, notify)
+    return draft
+
+
+def send_preview(draft: dict[str, Any], out_dir: Path) -> None:
+    did, v = draft["id"], draft["version"]
+    head = f"{draft['label']} · {did} v{v}\n{draft['title']}\nVerdict: {draft['verdict']} ({draft['confidence']})"
+    plan = draft.get("revision_plan")
+    if plan:
+        head += "\n\nChanged: " + "; ".join(plan["wording"] + ([f"data {plan['params']}"] if plan["params"] else []))
+        if plan["design"]:
+            head += "\nNeeds a template change (noted, not done automatically): " + "; ".join(plan["design"])
+    telegram.send_photo(out_dir / "cover.jpg", "COVER (profile grid)")
+    telegram.send_video(out_dir / "reel.mp4", head)
+    telegram.send_message("CAPTION (exactly as it will be posted)\n\n" + draft["caption"])
     facts = "\n".join(f"{k}: {v}" for k, v in draft["facts"].items())
-    narration = "\n".join(f"{i}. {s['narration']}" for i, s in enumerate(draft["storyboard"]["scenes"]))
+    log = "\n".join(draft["review_log"][-12:])
     telegram.send_message(
-        f"FACT SHEET — {did}\n{facts}\n\nNARRATION\n{narration}\n\nWRITER\n" + "\n".join(draft["writer_notes"]),
+        f"FACT SHEET — {did} v{v}\n{facts}\n\nAGENT REVIEW\n{log}",
         telegram.buttons(
             [("✅ Approve", f"a:{did}"), ("🚀 Publish now", f"p:{did}")],
-            [("🔁 Redo", f"g:{did}"), ("❌ Reject", f"r:{did}")],
+            [("✏️ Request changes", f"c:{did}"), ("🗑 Drop", f"d:{did}")],
         ),
     )

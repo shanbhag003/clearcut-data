@@ -1,0 +1,44 @@
+// Telegram webhook -> R2 inbox -> GitHub Actions, in a few hundred milliseconds.
+// The Worker only stores the update and wakes the bot workflow; all logic lives in
+// pipeline/reelbot/bot.py. Storing first means nothing is lost if a run is queued.
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method !== "POST") return new Response("clearcut.data bot");
+    if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+      return new Response("forbidden", { status: 403 });
+    }
+    const update = await request.json();
+    const from = update.callback_query?.from?.id ?? update.message?.from?.id;
+    if (String(from) !== env.TELEGRAM_CHAT_ID) return new Response("ignored");
+
+    const key = `inbox/${String(update.update_id).padStart(12, "0")}.json`;
+    await env.BUCKET.put(key, JSON.stringify(update), { httpMetadata: { contentType: "application/json" } });
+
+    if (update.callback_query) ctx.waitUntil(answerTap(env, update.callback_query.id));
+    ctx.waitUntil(wakeBot(env));
+    return new Response("ok");
+  },
+};
+
+// Stops the button spinner straight away; Telegram only allows this for a few minutes.
+function answerTap(env, id) {
+  return fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ callback_query_id: id, text: "Got it ⏳" }),
+  });
+}
+
+async function wakeBot(env) {
+  const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/bot.yml/dispatches`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      accept: "application/vnd.github+json",
+      "user-agent": "clearcut-bot-worker",
+    },
+    body: JSON.stringify({ ref: "main" }),
+  });
+  if (!r.ok) console.log("dispatch failed", r.status, await r.text());
+}

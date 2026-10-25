@@ -1,66 +1,147 @@
-"""Optional LLM pass that rewrites narration to sound less templated.
+"""Writer agent: narration, on-screen headlines, caption opening and hashtags.
 
-Guardrail: the rewrite is rejected scene-by-scene if it contains any number
-that the template narration or scene data did not already contain.
+It can take feedback (from the reviewer agent or from you on Telegram) and the
+current version, and revise. Guardrails run on every field it writes: a field
+with any number not already in the scene or the fact sheet is thrown out and
+the previous version is kept, so the LLM can reword but never invent data.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass, field
 from typing import Any
 
 from .llm import LLMUnavailable, complete_json
+from .recipes import RecipeResult
 
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+HASHTAG = re.compile(r"^#[a-z0-9_]{2,30}$")
+
+
+@dataclass
+class Package:
+    """What goes around the video: the caption's first line and the hashtags."""
+
+    opening: str
+    hashtags: list[str] = field(default_factory=list)
 
 
 def _numbers(text: str) -> set[str]:
     return {n.replace(",", "").rstrip(".") for n in NUM.findall(text)}
 
 
-def _allowed_numbers(scene: dict[str, Any]) -> set[str]:
-    allowed = _numbers(scene["narration"]) | _numbers(json.dumps(scene, ensure_ascii=False))
-    # Rounded forms of allowed decimals are fine ("37.3" -> "37").
-    for n in list(allowed):
+def _with_rounding(nums: set[str]) -> set[str]:
+    """37.26 may be said as 37.3 or 37."""
+    out = set(nums)
+    for n in nums:
         if "." in n:
-            allowed.add(str(round(float(n))))
-    return allowed
+            out.add(str(round(float(n))))
+            out.add(f"{float(n):.1f}")
+    return out
 
 
-PROMPT = """You write voiceover for 45-second vertical data videos that test popular claims.
-Rewrite each scene's narration so the whole thing flows as one punchy, curious, conversational story.
+def default_package(topic: dict[str, Any], result: RecipeResult) -> Package:
+    return Package(opening=topic["claim"], hashtags=result.hashtags[:5])
 
-Rules:
-- Keep the same facts and the same verdict. Do not add facts, numbers, causes or explanations that are not in the input.
-- Use digits for numbers, never number words. Only use numbers that already appear in that scene.
-- Write "percent" not "%". Max 25 words per scene. The first scene must stay a question.
-- Return JSON: {{"narration": ["...", "..."]}} with exactly {n} strings, one per scene, in order.
 
-Scenes:
-{scenes}
+PROMPT = """You are the writer for clearcut.data, a channel of 45-second vertical videos that test popular
+claims with real data and explain complex things simply. Tone: curious, punchy, fair. Never smug.
+
+You receive a draft generated from the data. Improve it:
+- "narration": one voiceover line per scene (max 25 words each). It must flow as one story.
+  The first scene stays a question. Write "percent", not "%". Use digits, not number words.
+- "headline": the on-screen text per scene (max 55 characters). Keep exactly one *accent phrase*
+  wrapped in asterisks if the original had one. Keep the verdict scene's meaning identical.
+- "opening": the first line of the Instagram caption (max 120 characters). It is what people search for,
+  so lead with the plain-language question and its key words (place, topic). No hashtags, no emoji spam.
+- "hashtags": 3 to 5 lowercase hashtags that people interested in THIS topic follow. Mix one broad,
+  two topical, one local if a place is involved. No generic tags like #viral #fyp #trending.
+
+Hard rules: keep the same facts, numbers and verdict. Do not add facts, causes or explanations that
+are not in the fact sheet. Only use numbers that appear in the scene or the fact sheet.
+{feedback}
+FACT SHEET
+{facts}
+VERDICT: {verdict} ({confidence} confidence)
+
+CURRENT DRAFT
+{draft}
+
+Return JSON: {{"scenes": [{{"headline": "...", "narration": "..."}}, ... exactly {n} items],
+"opening": "...", "hashtags": ["#...", ...]}}
 """
 
 
-def polish(scenes: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
-    """Returns (scenes, notes). Falls back to template narration on any problem."""
-    brief = [{"type": s["type"], "on_screen": s.get("headline", ""), "narration": s["narration"]} for s in scenes]
+def write(
+    result: RecipeResult,
+    scenes: list[dict[str, Any]],
+    package: Package,
+    feedback: list[str] | None = None,
+) -> tuple[list[dict[str, Any]], Package, list[str]]:
+    """Returns (scenes, package, notes). Anything that fails a guardrail keeps its current value."""
+    draft = {
+        "scenes": [{"type": s["type"], "headline": s.get("headline", ""), "narration": s["narration"]} for s in scenes],
+        "opening": package.opening,
+        "hashtags": package.hashtags,
+    }
+    fb = ""
+    if feedback:
+        fb = "\nFEEDBACK TO ADDRESS (fix every point, change nothing else):\n" + "\n".join(f"- {f}" for f in feedback) + "\n"
     try:
-        out = complete_json(PROMPT.format(n=len(scenes), scenes=json.dumps(brief, indent=1, ensure_ascii=False)))
+        out = complete_json(
+            PROMPT.format(
+                feedback=fb,
+                facts="\n".join(f"{k}: {v}" for k, v in result.facts.items()),
+                verdict=result.verdict,
+                confidence=result.confidence,
+                draft=json.dumps(draft, indent=1, ensure_ascii=False),
+                n=len(scenes),
+            )
+        )
     except LLMUnavailable as e:
-        return scenes, [f"LLM skipped ({e}); using template narration"]
-    lines = out.get("narration") if isinstance(out, dict) else None
-    if not isinstance(lines, list) or len(lines) != len(scenes):
-        return scenes, ["LLM returned the wrong shape; using template narration"]
+        return scenes, package, [f"writer skipped ({e}); kept current text"]
 
-    notes, result = [], []
-    for i, (scene, line) in enumerate(zip(scenes, lines)):
-        line = str(line).strip()
-        extra = _numbers(line) - _allowed_numbers(scene)
-        if not line or extra or len(line.split()) > 40:
-            reason = f"new numbers {sorted(extra)}" if extra else "empty or too long"
-            notes.append(f"scene {i}: kept template ({reason})")
-            result.append(scene)
-        else:
-            result.append({**scene, "narration": line})
-    return result, notes
+    notes: list[str] = []
+    new_scenes = out.get("scenes") if isinstance(out, dict) else None
+    if not isinstance(new_scenes, list) or len(new_scenes) != len(scenes):
+        return scenes, package, ["writer returned the wrong shape; kept current text"]
+
+    # Every number the code produced, anywhere in the draft, is fair to quote anywhere.
+    allowed = _with_rounding(_numbers(json.dumps([result.facts, result.method, scenes], ensure_ascii=False)))
+    revised = []
+    for i, (scene, new) in enumerate(zip(scenes, new_scenes)):
+        scene = dict(scene)
+        line = str(new.get("narration", "")).strip()
+        extra = _numbers(line) - allowed
+        if line and not extra and len(line.split()) <= 40:
+            scene["narration"] = line
+        elif line:
+            notes.append(f"scene {i} narration kept ({'new numbers ' + str(sorted(extra)) if extra else 'too long'})")
+        if "headline" in scene:
+            head = str(new.get("headline", "")).strip()
+            extra = _numbers(head) - allowed
+            bad = (not head or extra or len(head.replace("*", "")) > 60 or head.count("*") % 2
+                   or (scene["type"] == "hook" and not head.endswith("?")))
+            if not bad:
+                scene["headline"] = head
+            elif head != scene["headline"]:
+                notes.append(f"scene {i} headline kept ({'new numbers ' + str(sorted(extra)) if extra else 'failed format rules'})")
+        revised.append(scene)
+
+    opening = str(out.get("opening", "")).strip()
+    extra = _numbers(opening) - allowed
+    if opening and not extra and len(opening) <= 140 and "#" not in opening:
+        package = Package(opening=opening, hashtags=package.hashtags)
+    elif opening:
+        notes.append(f"caption opening kept ({'new numbers ' + str(sorted(extra)) if extra else 'too long or has hashtags'})")
+
+    tags = [str(t).strip().lower() for t in out.get("hashtags", []) if isinstance(t, str)]
+    tags = list(dict.fromkeys(t if t.startswith("#") else f"#{t}" for t in tags))
+    tags = [t for t in tags if HASHTAG.match(t)]
+    if 3 <= len(tags) <= 5:
+        package = Package(opening=package.opening, hashtags=tags)
+    else:
+        notes.append("hashtags kept (needed 3-5 valid tags)")
+    return revised, package, notes
