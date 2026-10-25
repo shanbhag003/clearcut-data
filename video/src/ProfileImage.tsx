@@ -28,7 +28,7 @@ const Slice: React.FC = () => (
       </clipPath>
     </defs>
     <g transform="translate(-14, -22)">
-      <circle cx="540" cy="540" r="330" fill={colors.accent} clipPath="url(#top)" />
+      <circle cx="540" cy="540" r="330" fill={colors.brand} clipPath="url(#top)" />
     </g>
     <g transform="translate(14, 22)">
       <circle cx="540" cy="540" r="330" fill={colors.ink} clipPath="url(#bottom)" />
@@ -48,7 +48,7 @@ const Monogram: React.FC = () => (
       transform: "translate(40px, -60px)",
     }}
   >
-    c<span style={{ color: colors.accent }}>.</span>
+    c<span style={{ color: colors.brand }}>.</span>
   </div>
 );
 
@@ -57,7 +57,7 @@ const Bars: React.FC = () => (
   <svg viewBox="0 0 1080 1080" width={1080} height={1080}>
     <rect x="260" y="560" width="150" height="230" rx="28" fill={colors.faint} />
     <rect x="465" y="430" width="150" height="360" rx="28" fill={colors.ink} />
-    <rect x="670" y="290" width="150" height="500" rx="28" fill={colors.accent} />
+    <rect x="670" y="290" width="150" height="500" rx="28" fill={colors.brand} />
     <polyline
       points="300,470 430,580 790,230"
       fill="none"
@@ -69,7 +69,7 @@ const Bars: React.FC = () => (
     <polyline
       points="300,470 430,580 790,230"
       fill="none"
-      stroke={colors.accent}
+      stroke={colors.brand}
       strokeWidth="34"
       strokeLinecap="round"
       strokeLinejoin="round"

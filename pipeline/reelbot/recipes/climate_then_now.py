@@ -115,6 +115,17 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             bars.append({"label": f"{start}s", "value": round(mean(per_year[y] for y in years), 1)})
     bars[-1]["highlight"] = True
 
+    # The signature visual: one row per year, one cell per week, value = share of qualifying days.
+    by_date = {r["date"]: qualifies(r[variable]) for r in rows}
+    stripes = []
+    for y in range(then_start, end_year + 1):
+        jan1 = dt.date(y, 1, 1)
+        cells = []
+        for w in range(52):
+            week = [by_date[d] for d in (jan1 + dt.timedelta(days=w * 7 + i) for i in range(7)) if d in by_date]
+            cells.append(round(sum(week) / len(week), 2) if week else 0)
+        stripes.append({"label": str(y), "cells": cells})
+
     more_fewer = "more" if change >= 0 else "fewer"
     times = f"{ratio:.1f}" if ratio else None
     if verdict == "TRUE":
@@ -154,14 +165,12 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             "narration": f"In {then_label}, {city} averaged {avg_then:.0f} {plural} a year. In the last 10 years, {avg_now:.0f}.",
         },
         {
-            "type": "waffle",
-            "headline": "Out of *100 days* today",
-            "total": 100,
-            "filled": round(100 * avg_now / 365.25),
-            "filledLabel": plural.upper(),
-            "emptyLabel": "THE REST",
-            "narration": f"Today, about {round(100 * avg_now / 365.25)} in every 100 days are {plural}. "
-                         f"In {then_label}, it was {round(100 * avg_then / 365.25)}.",
+            "type": "stripes",
+            "headline": f"Every week *since {then_start}*",
+            "rows": stripes,
+            "legend": f"MORE {plural.upper()} THAT WEEK",
+            "note": "EACH ROW IS A YEAR · EACH SQUARE IS A WEEK",
+            "narration": f"Here's every week since {then_start}, one row per year. The brighter the square, the more {plural}.",
         },
         {
             "type": "stat",
@@ -219,6 +228,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
     }
     return RecipeResult(
         raw=raw,
+        theme="ice" if metric in ("cold_days", "snow_days") else "heat",
         scenes=scenes,
         facts=facts,
         sources=["Open-Meteo historical weather (ERA5), open-meteo.com"],

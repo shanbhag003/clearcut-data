@@ -1,15 +1,15 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
 import { Background, Content, Headline, Mono } from "./components/common";
-import { colors, fonts, SAFE } from "./theme";
+import { colors, fonts, SAFE, themeStyle } from "./theme";
 import type { Storyboard } from "./types";
 
 /** The reel's cover on the profile grid: the claim, big, with a reason to tap. */
-export const Cover: React.FC<Storyboard> = ({ brand, label, scenes }) => {
+export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => {
   const hook = scenes.find((s) => s.type === "hook");
   const headline = hook && "headline" in hook ? hook.headline : "";
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={themeStyle(theme)}>
       <Background />
       <div
         style={{
@@ -26,7 +26,7 @@ export const Cover: React.FC<Storyboard> = ({ brand, label, scenes }) => {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 22, height: 22, background: colors.accent, borderRadius: 4 }} />
+          <div style={{ width: 22, height: 22, background: colors.brand, borderRadius: 4 }} />
           <span style={{ color: colors.ink }}>{brand}</span>
         </div>
         <span>{label}</span>

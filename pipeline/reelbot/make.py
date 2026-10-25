@@ -69,12 +69,27 @@ def _render(storyboard: dict[str, Any], out_dir: Path, stills_only: bool = False
     subprocess.run(cmd, cwd=config.VIDEO_DIR, check=True)
 
 
+VARIANTS = {"counters": 2, "bars": 2, "stat": 2}
+
+
+def _pick_variants(draft_id: str, scenes: list[dict[str, Any]]) -> None:
+    """Same draft, same look (revisions don't jump around); different drafts, different layouts."""
+    import hashlib
+
+    for i, scene in enumerate(scenes):
+        if scene["type"] in VARIANTS:
+            h = int(hashlib.sha1(f"{draft_id}:{scene['type']}:{i}".encode()).hexdigest(), 16)
+            scene["variant"] = h % VARIANTS[scene["type"]]
+
+
 def _carry_wording(fresh: list[dict[str, Any]], previous: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep the last version's wording on top of freshly computed scene data."""
-    if [s["type"] for s in fresh] != [s["type"] for s in previous]:
+    fresh_by_type = {s["type"]: s for s in fresh}
+    if len(fresh_by_type) != len(fresh) or any(s["type"] not in fresh_by_type for s in previous):
         return fresh
     out = []
-    for new, old in zip(fresh, previous):
+    for old in previous:  # keep the last version's order and wording, with fresh data
+        new = fresh_by_type[old["type"]]
         merged = dict(new, narration=old["narration"])
         if "headline" in new and "headline" in old:
             merged["headline"] = old["headline"]
@@ -123,7 +138,8 @@ def produce(
     out_dir = config.OUT_DIR / draft_id
     shutil.rmtree(out_dir, ignore_errors=True)
     _voice(draft_id, scenes)
-    storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "scenes": scenes}
+    _pick_variants(draft_id, scenes)
+    storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "scenes": scenes}
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)

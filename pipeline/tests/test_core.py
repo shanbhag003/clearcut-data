@@ -12,7 +12,7 @@ from reelbot.recipes.climate_then_now import _permutation_p, _verdict
 from reelbot.summary import _place
 from reelbot.tts import number_to_words, spell_numbers
 from reelbot.verify import RecountMismatch, _recount_climate, _recount_weather_days
-from reelbot.writer import Package, _numbers, _with_rounding
+from reelbot.writer import Package, _numbers, _valid_order, _with_rounding
 
 
 class Statistics(unittest.TestCase):
@@ -62,6 +62,15 @@ class Guardrails(unittest.TestCase):
         for part in ("Question?", "❌ MYTH · high confidence", "How we checked\n→ step one", "Limits\n→ limit one",
                      "Source: Source A", "#a #b #c"):
             self.assertIn(part, c)
+
+    def test_scene_order_rules(self):
+        scenes = [{"type": t} for t in ("hook", "counters", "bars", "waffle", "stat", "verdict", "cta")]
+        self.assertEqual(_valid_order([0, 2, 1, 4, 3, 5, 6], scenes), [0, 2, 1, 4, 3, 5, 6])  # middle moved
+        self.assertEqual(_valid_order([0, 2, 1, 4, 5, 6], scenes), [0, 2, 1, 4, 5, 6])  # waffle dropped
+        self.assertIsNone(_valid_order([1, 0, 2, 3, 4, 5, 6], scenes))  # question not first
+        self.assertIsNone(_valid_order([0, 1, 2, 3, 4, 6, 5], scenes))  # ending not last
+        self.assertIsNone(_valid_order([0, 1, 3, 4, 5, 6], scenes))  # dropped the chart
+        self.assertIsNone(_valid_order([0, 1, 2, 5, 6], scenes))  # dropped two scenes
 
     def test_scene_names_for_review(self):
         scenes = [{"type": "hook"}, {"type": "verdict"}]

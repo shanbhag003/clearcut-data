@@ -3,7 +3,7 @@ import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useCurrentFrame
 import type { CalculateMetadataFunction } from "remotion";
 import { Background, Header } from "./components/common";
 import { SceneView } from "./scenes";
-import { FPS } from "./theme";
+import { FPS, themeStyle } from "./theme";
 import type { Scene, Storyboard } from "./types";
 
 const DEFAULT_SCENE_FRAMES = 4 * FPS;
@@ -27,12 +27,12 @@ const SceneShell: React.FC<{ scene: Scene; frames: number }> = ({ scene, frames 
   );
 };
 
-export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes }) => {
+export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   let from = 0;
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={themeStyle(theme)}>
       <Background />
       {scenes.map((scene, i) => {
         const frames = sceneFrames(scene);

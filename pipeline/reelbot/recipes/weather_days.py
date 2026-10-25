@@ -111,6 +111,31 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
         verdict_headline = "Not enough data *to say*."
         verdict_line = f"Verdict: inconclusive. There just aren't enough {plural} to be sure either way."
 
+    # The signature visual for weekday claims: the last 3 years, day by day.
+    calendar = None
+    if params["group"].lower() == "weekend" or params["group"].lower() in WEEKDAYS:
+        rain_by_date = dict(days)
+        years_cal = []
+        for y in range(end.year - 2, end.year + 1):
+            jan1 = dt.date(y, 1, 1)
+            grid = [[0] * 53 for _ in range(7)]
+            d = jan1
+            while d.year == y:
+                week = (d.timetuple().tm_yday - 1 + jan1.weekday()) // 7
+                grid[d.weekday()][week] = int(rain_by_date.get(d, 0) >= threshold)
+                d += dt.timedelta(days=1)
+            years_cal.append({"label": str(y), "days": grid})
+        calendar = {
+            "type": "calendar",
+            "headline": f"Every day, *{end.year - 2}–{end.year}*",
+            "years": years_cal,
+            "highlightRows": [i for i in range(7) if in_group(start + dt.timedelta(days=(i - start.weekday()) % 7))],
+            "filledLabel": "RAINY",
+            "emptyLabel": "DRY",
+            "note": f"HIGHLIGHTED ROWS = {plural.upper()}",
+            "narration": f"Here are the last three years, day by day, with {plural} highlighted.",
+        }
+
     hook_headline = params.get("hook") or f"Does it really rain {claim_word} *on {plural}* in {city}?"
     scenes: list[dict[str, Any]] = [
         {
@@ -206,8 +231,11 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
         "lat": place["latitude"],
         "lon": place["longitude"],
     }
+    if calendar:  # the calendar says more than the 100-day grid for weekday claims
+        scenes = [calendar if s["type"] == "waffle" else s for s in scenes]
     return RecipeResult(
         raw=raw,
+        theme="rain",
         scenes=scenes,
         facts=facts,
         sources=[

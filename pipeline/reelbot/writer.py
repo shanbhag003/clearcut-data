@@ -42,6 +42,21 @@ def _with_rounding(nums: set[str]) -> set[str]:
     return out
 
 
+def _valid_order(order: Any, scenes: list[dict[str, Any]]) -> list[int] | None:
+    """The question first; verdict and ending last; middle scenes moved freely, at most one waffle/stat dropped."""
+    n = len(scenes)
+    if not isinstance(order, list) or not all(isinstance(i, int) for i in order) or order == list(range(n)):
+        return None
+    if len(set(order)) != len(order) or any(i < 0 or i >= n for i in order):
+        return None
+    if order[0] != 0 or [scenes[i]["type"] for i in order[-2:]] != ["verdict", "cta"]:
+        return None
+    dropped = set(range(n)) - set(order)
+    if len(dropped) > 1 or any(scenes[i]["type"] not in ("waffle", "stat") for i in dropped):
+        return None
+    return order
+
+
 def default_package(topic: dict[str, Any], result: RecipeResult) -> Package:
     return Package(opening=topic["claim"], hashtags=result.hashtags[:5])
 
@@ -58,6 +73,9 @@ You receive a draft generated from the data. Improve it:
   shows before "more", so lead with the plain-language question and its key words (place, topic), plus a
   short curiosity line. Do not give away the verdict or numbers: the next lines of the caption do that.
   No hashtags, at most one emoji.
+- "order": optional. The scene numbers (0-based, as listed in CURRENT DRAFT) in the order that tells the story
+  best. Scene 0 (the question) stays first; the verdict and the ending stay last. You may move the middle
+  scenes and drop at most one "waffle" or "stat" scene. Omit "order" to keep the current order.
 - "hashtags": 3 to 5 lowercase hashtags that people interested in THIS topic follow. Mix one broad,
   two topical, one local if a place is involved. No generic tags like #viral #fyp #trending.
 
@@ -71,8 +89,8 @@ VERDICT: {verdict} ({confidence} confidence)
 CURRENT DRAFT
 {draft}
 
-Return JSON: {{"scenes": [{{"headline": "...", "narration": "..."}}, ... exactly {n} items],
-"opening": "...", "hashtags": ["#...", ...]}}
+Return JSON: {{"scenes": [{{"headline": "...", "narration": "..."}}, ... exactly {n} items, in the CURRENT order],
+"order": [0, ...], "opening": "...", "hashtags": ["#...", ...]}}
 """
 
 
@@ -84,7 +102,8 @@ def write(
 ) -> tuple[list[dict[str, Any]], Package, list[str]]:
     """Returns (scenes, package, notes). Anything that fails a guardrail keeps its current value."""
     draft = {
-        "scenes": [{"type": s["type"], "headline": s.get("headline", ""), "narration": s["narration"]} for s in scenes],
+        "scenes": [{"n": i, "type": s["type"], "headline": s.get("headline", ""), "narration": s["narration"]}
+                   for i, s in enumerate(scenes)],
         "opening": package.opening,
         "hashtags": package.hashtags,
     }
@@ -141,6 +160,12 @@ def write(
     elif opening:
         reason = ("new numbers " + str(sorted(extra))) if extra else "repeats the result numbers" if spoils else "too long or has hashtags"
         notes.append(f"caption opening kept ({reason})")
+
+    order = _valid_order(out.get("order"), revised)
+    if order is not None:
+        revised = [revised[i] for i in order]
+    elif out.get("order"):
+        notes.append("scene order kept (the proposed order broke the rules)")
 
     tags = [str(t).strip().lower() for t in out.get("hashtags", []) if isinstance(t, str)]
     tags = list(dict.fromkeys(t if t.startswith("#") else f"#{t}" for t in tags))

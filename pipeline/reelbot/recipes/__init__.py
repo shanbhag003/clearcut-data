@@ -28,6 +28,8 @@ class RecipeResult:
     limitations: list[str] = field(default_factory=list)
     # Corner label: TESTED for claim checks, EXPLAINED for explainers (coming next).
     format: str = "TESTED"
+    # Accent colour for the video: lime | heat | rain | ice | money (see video/src/theme.ts).
+    theme: str = "lime"
     # Raw inputs for the independent checks in verify.py. Never saved with the draft.
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 

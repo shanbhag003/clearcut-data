@@ -14,6 +14,7 @@ import type {
   WaffleScene,
 } from "../types";
 import { Content, counterText, formatNumber, Headline, Mono, useEnter } from "../components/common";
+import { BarsColumns, Calendar, CountersGrid, StatRing, Stripes } from "./extra";
 
 const Hook: React.FC<{ scene: HookScene }> = ({ scene }) => {
   const k = useEnter(0);
@@ -230,16 +231,20 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
     case "hook":
       return <Hook scene={scene} />;
     case "counters":
-      return <Counters scene={scene} />;
+      return scene.variant === 1 ? <CountersGrid scene={scene} /> : <Counters scene={scene} />;
     case "bars":
-      return <Bars scene={scene} />;
+      return scene.variant === 1 && scene.bars.length <= 8 ? <BarsColumns scene={scene} /> : <Bars scene={scene} />;
     case "waffle":
       return <Waffle scene={scene} />;
     case "stat":
-      return <Stat scene={scene} />;
+      return scene.variant === 1 ? <StatRing scene={scene} /> : <Stat scene={scene} />;
     case "verdict":
       return <VerdictCard scene={scene} />;
     case "cta":
       return <Cta scene={scene} />;
+    case "stripes":
+      return <Stripes scene={scene} />;
+    case "calendar":
+      return <Calendar scene={scene} />;
   }
 };

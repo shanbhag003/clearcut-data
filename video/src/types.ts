@@ -3,6 +3,8 @@
 
 type SceneBase = {
   narration: string;
+  /** Layout variant, picked per video so the same scene type doesn't always look the same. */
+  variant?: number;
   /** Path relative to video/public, e.g. "runs/abc/scene-0.wav". */
   audio?: string;
   durationInFrames?: number;
@@ -47,6 +49,24 @@ export type VerdictScene = SceneBase & {
   source: string;
 };
 export type CtaScene = SceneBase & { type: "cta"; headline: string; subline: string };
+/** One row per year, one cell per week; each cell 0..1 = share of qualifying days that week. */
+export type StripesScene = SceneBase & {
+  type: "stripes";
+  headline: string;
+  rows: { label: string; cells: number[] }[];
+  legend: string;
+  note?: string;
+};
+/** Recent years as week-by-weekday grids (like a contributions calendar); 1 = qualifying day. */
+export type CalendarScene = SceneBase & {
+  type: "calendar";
+  headline: string;
+  years: { label: string; days: number[][] }[]; // days[weekday 0=Mon][week]
+  highlightRows: number[];
+  filledLabel: string;
+  emptyLabel: string;
+  note?: string;
+};
 
 export type Scene =
   | HookScene
@@ -55,12 +75,16 @@ export type Scene =
   | WaffleScene
   | StatScene
   | VerdictScene
-  | CtaScene;
+  | CtaScene
+  | StripesScene
+  | CalendarScene;
 
 export type Storyboard = {
   id: string;
   /** Shown top-right: format + number, e.g. "TESTED #004" or "EXPLAINED #012". */
   label: string;
   brand: string;
+  /** Accent colour: lime | heat | rain | ice | money. */
+  theme?: string;
   scenes: Scene[];
 };

@@ -53,7 +53,7 @@ export const Header: React.FC<{ brand: string; label: string; progress: number }
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 22, height: 22, background: colors.accent, borderRadius: 4 }} />
+        <div style={{ width: 22, height: 22, background: colors.brand, borderRadius: 4 }} />
         <span style={{ color: colors.ink }}>{brand}</span>
       </div>
       <span>{label}</span>
