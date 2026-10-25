@@ -28,7 +28,9 @@ BLOCKER (must be fixed before a human sees it):
 
 SUGGESTION (worth improving, but not wrong):
 4. The hook is weak, the story does not flow, or wording is inconsistent.
-5. The caption opening is vague or missing key search words (topic, place).
+5. The caption opening is vague or missing key search words (topic, place). The opening is ONLY the first
+   line. Everything after it (verdict, key numbers, method, limits, source) is written by code and is
+   shown in FULL CAPTION below: never ask for those details in the opening, and never ask for numbers there.
 6. Hashtags are generic (#viral, #fyp), irrelevant, or not 3-5.
 
 List at most 5 issues, most important first. Do not raise an issue that is only a matter of taste.
@@ -43,8 +45,13 @@ METHOD
 DRAFT
 {draft}
 
+FULL CAPTION (the writer controls only the first line and the hashtags)
+{caption}
+
 Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scene 2 narration" | "scene 0 headline" |
-"opening" | "hashtags", "problem": "...", "fix": "a concrete instruction for the writer"}}]}}
+"opening" | "hashtags", "problem": "...", "fix": "a concrete instruction for the writer",
+"plain": "the problem for the channel owner, plain English, max 14 words, no jargon like p-value or MDE",
+"plain_fix": "what to change, plain English, max 16 words"}}]}}
 """
 
 VISUAL_PROMPT = """You are checking the layout of a 1080x1920 vertical video before it is published. The files
@@ -58,20 +65,26 @@ Read tool. Report only real problems a viewer would notice:
 
 Mark text that is cut off, overlapping or covered by the interface as "blocker"; readability concerns as "suggestion".
 Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scene N", "problem": "...",
-"fix": "concrete change, e.g. shorten scene 2 headline to under 40 characters"}}]}}
+"fix": "concrete change, e.g. shorten scene 2 headline to under 40 characters",
+"plain": "the problem in plain English, max 14 words", "plain_fix": "what to change, max 16 words"}}]}}
 """
 
 
-def _issues(out: Any) -> tuple[bool, list[str]]:
-    """(passed, issues). Passed means no blockers; suggestions are still returned."""
+Review = tuple[bool, list[str], list[dict[str, str]]]
+
+
+def _issues(out: Any) -> Review:
+    """(passed, issues for the writer, structured items for the Telegram summary).
+    Passed means no blockers; suggestions are still returned."""
     if not isinstance(out, dict):
-        return True, []
-    items = [i for i in out.get("issues", []) if isinstance(i, dict)]
-    issues = [
-        f"[{i.get('severity', 'suggestion')}] {i.get('where', '?')}: {i.get('problem', '')} -> {i.get('fix', '')}"
-        for i in items
+        return True, [], []
+    items = [
+        {k: str(i.get(k, "")) for k in ("severity", "where", "problem", "fix", "plain", "plain_fix")}
+        for i in out.get("issues", [])
+        if isinstance(i, dict)
     ]
-    return not any(i.get("severity") == "blocker" for i in items), issues
+    issues = [f"[{i['severity'] or 'suggestion'}] {i['where']}: {i['problem']} -> {i['fix']}" for i in items]
+    return not any(i["severity"] == "blocker" for i in items), issues, items
 
 
 FOLLOWUP = """
@@ -87,7 +100,8 @@ def review_text(
     scenes: list[dict[str, Any]],
     package: Package,
     previous_issues: list[str] | None = None,
-) -> tuple[bool, list[str]]:
+    caption: str = "",
+) -> Review:
     draft = {
         "scenes": [{"type": s["type"], "headline": s.get("headline", ""), "narration": s["narration"]} for s in scenes],
         "opening": package.opening,
@@ -102,17 +116,18 @@ def review_text(
                 method="\n".join(f"- {m}" for m in result.method),
                 followup=FOLLOWUP.format(previous="\n".join(previous_issues)) if previous_issues else "",
                 draft=json.dumps(draft, indent=1, ensure_ascii=False),
+                caption=caption or "(not built yet)",
             )
         )
     except LLMUnavailable as e:
-        return True, [f"(text review skipped: {e})"]
+        return True, [f"(text review skipped: {e})"], []
     return _issues(out)
 
 
-def review_frames(frames_dir: Path) -> tuple[bool, list[str]]:
+def review_frames(frames_dir: Path) -> Review:
     files = sorted(p.name for p in frames_dir.glob("scene-*.png"))
     try:
         out = look_json(VISUAL_PROMPT.format(files=", ".join(files)), str(frames_dir))
     except LLMUnavailable as e:
-        return True, [f"(visual review skipped: {e})"]
+        return True, [f"(visual review skipped: {e})"], []
     return _issues(out)

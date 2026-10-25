@@ -20,8 +20,10 @@ class RecipeResult:
     confidence: str
     summary: str
     hashtags: list[str] = field(default_factory=list)
+    # The two or three numbers that settle the claim, shown under the verdict.
+    key_numbers: list[str] = field(default_factory=list)
     # "How we checked": every step and its numbers, written by code so the caption
-    # can be defended line by line. Shown in the caption and at review time.
+    # can be defended line by line. Short lines: they are read on a phone.
     method: list[str] = field(default_factory=list)
     limitations: list[str] = field(default_factory=list)
     # Corner label: TESTED for claim checks, EXPLAINED for explainers (coming next).

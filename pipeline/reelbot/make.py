@@ -106,7 +106,8 @@ def produce(
         scenes, package, notes = write(result, scenes, package, round_feedback or None)
         log += [f"round {rnd} writer: {n}" for n in notes]
         # From round 2 the reviewer checks its own earlier points instead of starting over.
-        ok, issues = review_text(result, scenes, package, previous_issues=issues or None)
+        caption = build_caption(result, package, "TESTED #000")
+        ok, issues, text_items = review_text(result, scenes, package, previous_issues=issues or None, caption=caption)
         log += [f"round {rnd} reviewer: {i}" for i in issues] or [f"round {rnd} reviewer: no issues"]
         if ok and (not issues or rnd > 1):
             break  # no blockers; suggestions get one pass, not an endless polish
@@ -122,9 +123,9 @@ def produce(
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)
-    ok, issues = review_frames(out_dir / "frames")
+    visual_ok, issues, visual_items = review_frames(out_dir / "frames")
     log += [f"visual: {i}" for i in issues] or ["visual: passed"]
-    if not ok:
+    if not visual_ok:
         scenes, package, notes = write(result, scenes, package, owner_feedback + issues)
         log += [f"visual fix writer: {n}" for n in notes]
         _voice(draft_id, scenes)
@@ -152,6 +153,13 @@ def produce(
         "limitations": result.limitations,
         "sources": result.sources,
         "review_log": log,
+        "review_summary": {
+            "rounds": rnd,
+            "text": text_items,
+            "visual": visual_items,
+            "visual_fix_tried": not visual_ok,
+        },
+        "key_numbers": result.key_numbers,
         "storyboard": storyboard,
     }
     return draft, out_dir
@@ -260,22 +268,18 @@ def revise(draft_id: str, feedback: str, notify: bool = True) -> dict[str, Any] 
 
 
 def send_preview(draft: dict[str, Any], out_dir: Path) -> None:
-    did, v = draft["id"], draft["version"]
-    head = f"{draft['label']} · {did} v{v}\n{draft['title']}\nVerdict: {draft['verdict']} ({draft['confidence']})"
-    plan = draft.get("revision_plan")
-    if plan:
-        head += "\n\nChanged: " + "; ".join(plan["wording"] + ([f"data {plan['params']}"] if plan["params"] else []))
-        if plan["design"]:
-            head += "\nNeeds a template change (noted, not done automatically): " + "; ".join(plan["design"])
-    telegram.send_photo(out_dir / "cover.jpg", "COVER (profile grid)")
-    telegram.send_video(out_dir / "reel.mp4", head)
-    telegram.send_message("CAPTION (exactly as it will be posted)\n\n" + draft["caption"])
-    facts = "\n".join(f"{k}: {v}" for k, v in draft["facts"].items())
-    log = "\n".join(draft["review_log"][-12:])
+    from .summary import review_message
+
+    did = draft["id"]
+    telegram.send_photo(out_dir / "cover.jpg", "Cover (what shows on your profile grid)")
+    telegram.send_video(out_dir / "reel.mp4", f"{draft['label']} · {did} v{draft['version']}\n{draft['title']}")
+    telegram.send_message("📝 <b>Caption</b> (exactly as it will be posted)\n\n" + telegram.esc(draft["caption"]), parse_mode="HTML")
     telegram.send_message(
-        f"FACT SHEET — {did} v{v}\n{facts}\n\nAGENT REVIEW\n{log}",
+        review_message(draft),
         telegram.buttons(
             [("✅ Approve", f"a:{did}"), ("🚀 Publish now", f"p:{did}")],
             [("✏️ Request changes", f"c:{did}"), ("🗑 Drop", f"d:{did}")],
+            [("📋 Full agent notes", f"n:{did}")],
         ),
+        parse_mode="HTML",
     )

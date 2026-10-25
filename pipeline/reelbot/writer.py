@@ -54,8 +54,10 @@ You receive a draft generated from the data. Improve it:
   The first scene stays a question. Write "percent", not "%". Use digits, not number words.
 - "headline": the on-screen text per scene (max 55 characters). Keep exactly one *accent phrase*
   wrapped in asterisks if the original had one. Keep the verdict scene's meaning identical.
-- "opening": the first line of the Instagram caption (max 120 characters). It is what people search for,
-  so lead with the plain-language question and its key words (place, topic). No hashtags, no emoji spam.
+- "opening": the first line of the caption (max 120 characters). It is what people search for and what
+  shows before "more", so lead with the plain-language question and its key words (place, topic), plus a
+  short curiosity line. Do not give away the verdict or numbers: the next lines of the caption do that.
+  No hashtags, at most one emoji.
 - "hashtags": 3 to 5 lowercase hashtags that people interested in THIS topic follow. Mix one broad,
   two topical, one local if a place is involved. No generic tags like #viral #fyp #trending.
 
@@ -132,10 +134,13 @@ def write(
 
     opening = str(out.get("opening", "")).strip()
     extra = _numbers(opening) - allowed
-    if opening and not extra and len(opening) <= 140 and "#" not in opening:
+    result_numbers = _numbers(" ".join(result.key_numbers)) - _numbers(package.opening)
+    spoils = bool(_numbers(opening) & result_numbers)
+    if opening and not extra and not spoils and len(opening) <= 140 and "#" not in opening:
         package = Package(opening=opening, hashtags=package.hashtags)
     elif opening:
-        notes.append(f"caption opening kept ({'new numbers ' + str(sorted(extra)) if extra else 'too long or has hashtags'})")
+        reason = ("new numbers " + str(sorted(extra))) if extra else "repeats the result numbers" if spoils else "too long or has hashtags"
+        notes.append(f"caption opening kept ({reason})")
 
     tags = [str(t).strip().lower() for t in out.get("hashtags", []) if isinstance(t, str)]
     tags = list(dict.fromkeys(t if t.startswith("#") else f"#{t}" for t in tags))

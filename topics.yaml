@@ -2,11 +2,6 @@
 # Every topic names a recipe (pipeline/reelbot/recipes) and that recipe's params.
 # `ideas` proposes more topics via Telegram; approved ones are queued automatically.
 
-- id: london-weekend-rain
-  recipe: weather_days
-  claim: Does it really rain more on weekends in London?
-  params: { city: London, country: GB, group: weekend, hook: "Does it really rain more *on weekends* in London?" }
-
 - id: uk-bank-holiday-rain
   recipe: weather_days
   claim: Is it always raining on bank holidays in Manchester?

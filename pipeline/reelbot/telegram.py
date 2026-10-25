@@ -30,8 +30,20 @@ def buttons(*rows: list[tuple[str, str]]) -> dict:
     return {"inline_keyboard": [[{"text": t, "callback_data": d} for t, d in row] for row in rows]}
 
 
-def send_message(text: str, markup: dict | None = None) -> dict:
-    return _call("sendMessage", chat_id=config.env("TELEGRAM_CHAT_ID"), text=text[:4096], reply_markup=markup)
+def esc(text: str) -> str:
+    """Escapes text for parse_mode=HTML."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def send_message(text: str, markup: dict | None = None, parse_mode: str | None = None) -> dict:
+    return _call(
+        "sendMessage",
+        chat_id=config.env("TELEGRAM_CHAT_ID"),
+        text=text[:4096],
+        reply_markup=markup,
+        parse_mode=parse_mode,
+        link_preview_options={"is_disabled": True},
+    )
 
 
 def send_video(path: Path, caption: str, markup: dict | None = None) -> dict:

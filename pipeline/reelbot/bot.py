@@ -80,6 +80,15 @@ def _callback(store, state: dict[str, Any], cb: dict[str, Any]) -> None:
             {"force_reply": True, "input_field_placeholder": f"Changes for {ref}…"},
         )
         reply = ""
+    elif action == "n":
+        draft = store.get_json(draft_key(ref))
+        clear = False
+        reply = ""
+        if draft:
+            from .summary import full_notes
+
+            for chunk in full_notes(draft):
+                telegram.send_message(chunk)
     elif action in ("q", "s"):
         topic = state.get("topics", {}).get(ref)
         if topic:

@@ -109,6 +109,7 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
     claim_word = "more" if direction == 1 else "less"
     years_word = NUMBER_WORDS.get(years_n, str(years_n))
     total_rainy = hits_g + hits_o
+    others = "weekdays" if params["group"].lower() == "weekend" else "other days"
 
     # --- the chart: every weekday, or group vs everything else ---
     if params["group"].lower() == "weekend" or params["group"].lower() in WEEKDAYS:
@@ -228,24 +229,29 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
         scenes=scenes,
         facts=facts,
         sources=[
-            "Open-Meteo Historical Weather API (ERA5 reanalysis), open-meteo.com",
+            "Open-Meteo historical weather (ERA5), open-meteo.com",
             *(["Public holidays: python-holidays"] if params["group"] == "public_holidays" else []),
         ],
         verdict=verdict,
         confidence=confidence,
-        summary=f"{rate_g:.1f}% of {plural} were rainy vs {rate_o:.1f}% of other days ({len(days):,} days, {start.year}-{end.year}).",
+        summary=f"{rate_g:.1f}% of {plural} were rainy vs {rate_o:.1f}% of {others} ({len(days):,} days, {start.year}-{end.year}).",
         hashtags=["#weather", "#mythbusting", f"#{city.replace(' ', '').lower()}"],
+        key_numbers=[
+            f"{plural.capitalize()}: {rate_g:.1f}% rainy",
+            f"{others.capitalize()}: {rate_o:.1f}% rainy",
+            f"{len(days):,} days of data, {start.year}–{end.year}",
+        ],
         method=[
-            f"Data: daily rainfall for {city}, {country} ({place['latitude']:.2f}, {place['longitude']:.2f}), {start} to {end}",
-            f"Rainy day = {threshold:g} mm of rain or more (the standard meteorological 'wet day')",
-            f"Compared {len(group_days):,} {plural} ({hits_g:,} rainy) with {len(other_days):,} other days ({hits_o:,} rainy)",
-            f"Test: two-proportion z-test, p = {format_p(test.p_value)}"
-            + (" (a gap this size easily happens by chance)" if test.p_value >= 0.05 else " (unlikely to be chance)"),
-            f"With this sample we could detect a gap of {test.mde * 100:.1f} points or more",
-            *([f"Public holidays from the python-holidays calendar for {country}"] if params["group"] == "public_holidays" else []),
+            f"Daily rainfall for {city}, {start.year}–{end.year}",
+            f"Rainy day = {threshold:g} mm of rain or more",
+            f"{len(group_days):,} {plural} vs {len(other_days):,} {others}",
+            f"Two-proportion z-test: p = {format_p(test.p_value)}"
+            + (" (likely chance)" if test.p_value >= 0.05 else " (unlikely to be chance)"),
+            f"Could detect a gap of {test.mde * 100:.1f} points or more",
+            *(["Holiday dates from the python-holidays calendar"] if params["group"] == "public_holidays" else []),
         ],
         limitations=[
-            "ERA5 is a ~25 km weather grid (reanalysis), not a single rain gauge",
-            "Counts rainy days, not how heavy the rain was or what time of day it fell",
+            "Grid data (~25 km), not a single rain gauge",
+            "Counts rainy days, not how much it rained",
         ],
     )
