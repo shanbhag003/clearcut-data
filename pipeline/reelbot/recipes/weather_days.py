@@ -10,51 +10,17 @@ import datetime as dt
 from typing import Any
 
 import holidays
-import requests
 
 from ..stats import format_p, two_proportion_test, verdict_for_claim
-from . import RecipeResult, recipe
+from . import RecipeResult, openmeteo, recipe
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 SHORT = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 NUMBER_WORDS = {5: "five", 10: "ten", 15: "fifteen", 20: "twenty", 25: "twenty-five", 30: "thirty"}
 
 
-def _geocode(city: str, country: str | None) -> dict[str, Any]:
-    r = requests.get(
-        "https://geocoding-api.open-meteo.com/v1/search",
-        params={"name": city, "count": 10, "language": "en"},
-        timeout=30,
-    )
-    r.raise_for_status()
-    results = r.json().get("results") or []
-    if country:
-        results = [x for x in results if x.get("country_code", "").upper() == country.upper()]
-    if not results:
-        raise ValueError(f"Could not find city '{city}' ({country})")
-    return max(results, key=lambda x: x.get("population") or 0)
-
-
 def _daily_rain(lat: float, lon: float, start: dt.date, end: dt.date) -> list[tuple[dt.date, float]]:
-    r = requests.get(
-        "https://archive-api.open-meteo.com/v1/archive",
-        params={
-            "latitude": lat,
-            "longitude": lon,
-            "start_date": start.isoformat(),
-            "end_date": end.isoformat(),
-            "daily": "precipitation_sum",
-            "timezone": "auto",
-        },
-        timeout=60,
-    )
-    r.raise_for_status()
-    daily = r.json()["daily"]
-    return [
-        (dt.date.fromisoformat(t), mm)
-        for t, mm in zip(daily["time"], daily["precipitation_sum"])
-        if mm is not None
-    ]
+    return [(r["date"], r["precipitation_sum"]) for r in openmeteo.daily(lat, lon, start, end, ["precipitation_sum"])]
 
 
 def _group(params: dict[str, Any], country: str, years: range):
@@ -85,7 +51,7 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
     years_n = int(params.get("years", 10))
     threshold = float(params.get("threshold_mm", 1.0))
     direction = 1 if params.get("direction", "more") == "more" else -1
-    place = _geocode(params["city"], params.get("country"))
+    place = openmeteo.geocode(params["city"], params.get("country"))
     city = place["name"]
     country = place["country_code"]
 

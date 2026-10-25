@@ -1,6 +1,35 @@
 # The topic queue. `make` takes the first topic that hasn't been drafted yet.
 # Every topic names a recipe (pipeline/reelbot/recipes) and that recipe's params.
 # `ideas` proposes more topics via Telegram; approved ones are queued automatically.
+# Order mixes verdicts (TRUE / MYTH / INCONCLUSIVE) so the feed doesn't feel predictable.
+
+- id: mumbai-hot-days
+  recipe: climate_then_now
+  claim: Is Mumbai hotter than when you were a kid?
+  params:
+    city: Mumbai
+    country: IN
+    metric: hot_days
+    hook: Is Mumbai *hotter* than when you were a kid?
+
+- id: nyc-weekend-rain
+  recipe: weather_days
+  claim: Does it really rain more on weekends in New York?
+  params:
+    city: New York
+    country: US
+    group: weekend
+    years: 20
+    hook: Does it really rain more *on weekends* in New York?
+
+- id: london-hot-days
+  recipe: climate_then_now
+  claim: Is London hotter than when you were a kid?
+  params:
+    city: London
+    country: GB
+    metric: hot_days
+    hook: Is London *hotter* than when you were a kid?
 
 - id: uk-bank-holiday-rain
   recipe: weather_days
@@ -12,6 +41,15 @@
     subdiv: ENG
     years: 30
     hook: Is it *always* raining on bank holidays in Manchester?
+
+- id: delhi-warm-nights
+  recipe: climate_then_now
+  claim: Are Delhi's nights hotter than they used to be?
+  params:
+    city: Delhi
+    country: IN
+    metric: warm_nights
+    hook: Are Delhi's *nights* hotter than they used to be?
 
 - id: mumbai-monday-rain
   recipe: weather_days
