@@ -28,6 +28,8 @@ class RecipeResult:
     limitations: list[str] = field(default_factory=list)
     # Corner label: TESTED for claim checks, EXPLAINED for explainers (coming next).
     format: str = "TESTED"
+    # Raw inputs for the independent checks in verify.py. Never saved with the draft.
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
 
 Recipe = Callable[[dict[str, Any]], RecipeResult]

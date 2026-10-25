@@ -29,6 +29,7 @@
     city: London
     country: GB
     metric: hot_days
+    threshold: 25  # WMO "summer day" (SU25); London's own 90th percentile is only ~21°C
     hook: Is London *hotter* than when you were a kid?
 
 - id: uk-bank-holiday-rain

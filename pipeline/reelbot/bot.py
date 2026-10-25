@@ -48,9 +48,13 @@ def _is_owner(user: dict[str, Any] | None) -> bool:
     return bool(user) and str(user.get("id")) == str(config.env("TELEGRAM_CHAT_ID"))
 
 
+FINAL = ("dropped", "published", "expired", "blocked")
+
+
 def _set_draft_status(store, state, did: str, status: str, **extra: Any) -> dict[str, Any] | None:
+    """None if the draft is missing or already final (old buttons on a dropped draft do nothing)."""
     draft = store.get_json(draft_key(did))
-    if not draft:
+    if not draft or draft.get("status") in FINAL:
         return None
     draft.update(status=status, **extra)
     store.put_json(draft_key(did), draft)
@@ -64,13 +68,13 @@ def _callback(store, state: dict[str, Any], cb: dict[str, Any]) -> None:
     clear = True
     if action == "a":
         ok = _set_draft_status(store, state, ref, "approved")
-        reply = f"✅ {ref} approved — posts at {config.PUBLISH_HOUR_UTC:02d}:00 UTC" if ok else "Draft not found"
+        reply = f"✅ {ref} approved — posts at {config.PUBLISH_HOUR_UTC:02d}:00 UTC" if ok else f"{ref} can't be changed (not found, or already dropped or published)"
     elif action == "p":
         ok = _set_draft_status(store, state, ref, "approved", publish_now=True)
-        reply = f"🚀 {ref} publishing now…" if ok else "Draft not found"
+        reply = f"🚀 {ref} publishing now…" if ok else f"{ref} can't be changed (not found, or already dropped or published)"
     elif action == "d":
         draft = _set_draft_status(store, state, ref, "dropped")
-        reply = f"🗑 {ref} dropped" if draft else "Draft not found"
+        reply = f"🗑 {ref} dropped" if draft else f"{ref} can't be changed (not found, or already dropped or published)"
     elif action == "c":
         state["awaiting_feedback"] = ref
         clear = False  # you can still approve this version instead

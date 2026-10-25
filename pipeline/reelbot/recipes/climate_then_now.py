@@ -202,7 +202,23 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         "Verdict / confidence": f"{verdict} / {confidence}",
         "Days analysed": f"{len(rows):,}",
     }
+    raw = {
+        "values": [(r["date"], r[variable]) for r in rows],
+        "then_years": then_years,
+        "now_years": now_years,
+        "threshold": threshold,
+        "cmp": cmp,
+        "relative": relative,
+        "variable": variable,
+        "metric": metric,
+        "avg_then": avg_then,
+        "avg_now": avg_now,
+        "direction": direction,
+        "lat": place["latitude"],
+        "lon": place["longitude"],
+    }
     return RecipeResult(
+        raw=raw,
         scenes=scenes,
         facts=facts,
         sources=["Open-Meteo historical weather (ERA5), open-meteo.com"],

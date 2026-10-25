@@ -1,0 +1,103 @@
+"""Known-answer tests for the maths and the guardrails. Run: python -m unittest discover -s tests"""
+
+from __future__ import annotations
+
+import datetime as dt
+import unittest
+
+from reelbot import stats
+from reelbot.caption import build_caption
+from reelbot.recipes import RecipeResult
+from reelbot.recipes.climate_then_now import _permutation_p, _verdict
+from reelbot.summary import _place
+from reelbot.tts import number_to_words, spell_numbers
+from reelbot.verify import RecountMismatch, _recount_climate, _recount_weather_days
+from reelbot.writer import Package, _numbers, _with_rounding
+
+
+class Statistics(unittest.TestCase):
+    def test_normal_tail(self):
+        self.assertAlmostEqual(stats.normal_sf(1.959964), 0.025, places=5)
+        self.assertAlmostEqual(stats.normal_sf(0), 0.5, places=9)
+
+    def test_two_proportion_known_answer(self):
+        # 50/100 vs 30/100: pooled 0.4, se 0.069282, z 2.8868, two-sided p 0.00389
+        t = stats.two_proportion_test(50, 100, 30, 100)
+        self.assertAlmostEqual(t.diff, 0.2)
+        self.assertAlmostEqual(t.p_value, 0.00389, places=4)
+        self.assertAlmostEqual(t.mde, 2.8 * 0.069282, places=4)
+
+    def test_verdicts(self):
+        big = stats.two_proportion_test(500, 1000, 300, 1000)
+        self.assertEqual(stats.verdict_for_claim(big, +1), ("TRUE", "HIGH"))
+        self.assertEqual(stats.verdict_for_claim(big, -1), ("MYTH", "HIGH"))
+        tiny = stats.two_proportion_test(5, 10, 4, 10)  # far too little data to say anything
+        self.assertEqual(stats.verdict_for_claim(tiny, +1), ("INCONCLUSIVE", "LOW"))
+
+    def test_permutation(self):
+        same = [10.0] * 10
+        self.assertGreater(_permutation_p(same, same, +1), 0.99)
+        self.assertLess(_permutation_p([10.0 + i % 3 for i in range(10)], [30.0 + i % 3 for i in range(10)], +1), 0.001)
+        self.assertEqual(_verdict(0.0005, True), ("TRUE", "HIGH"))
+        self.assertEqual(_verdict(0.3, True), ("INCONCLUSIVE", "LOW"))
+
+
+class Voice(unittest.TestCase):
+    def test_numbers_read_as_words(self):
+        self.assertEqual(number_to_words(1044), "one thousand and forty-four")
+        self.assertEqual(number_to_words(3653), "three thousand six hundred and fifty-three")
+        self.assertEqual(spell_numbers("it was 37.3 percent"), "it was thirty-seven point three percent")
+        self.assertEqual(spell_numbers("from 2016 to 2025"), "from 2016 to 2025")  # years stay years
+
+
+class Guardrails(unittest.TestCase):
+    def test_number_extraction_and_rounding(self):
+        self.assertEqual(_numbers("3,653 days and 37.26%"), {"3653", "37.26"})
+        self.assertTrue({"37.3", "37"} <= _with_rounding({"37.26"}))
+
+    def test_caption_sections(self):
+        r = RecipeResult(scenes=[], facts={}, sources=["Source A"], verdict="MYTH", confidence="HIGH", summary="",
+                         key_numbers=["A: 1%"], method=["step one"], limitations=["limit one"])
+        c = build_caption(r, Package("Question?", ["#a", "#b", "#c"]), "TESTED #001")
+        for part in ("Question?", "❌ MYTH · high confidence", "How we checked\n→ step one", "Limits\n→ limit one",
+                     "Source: Source A", "#a #b #c"):
+            self.assertIn(part, c)
+
+    def test_scene_names_for_review(self):
+        scenes = [{"type": "hook"}, {"type": "verdict"}]
+        self.assertEqual(_place("scene 1 narration", scenes), "Verdict (voiceover)")
+        self.assertEqual(_place("opening", scenes), "Caption first line")
+
+
+class Recount(unittest.TestCase):
+    def _climate_raw(self):
+        then_years, now_years = list(range(1980, 1990)), list(range(2016, 2026))
+        values = []
+        for y in then_years + now_years:
+            hot = 10 if y < 2000 else 20
+            for i in range(365):
+                values.append((dt.date(y, 1, 1) + dt.timedelta(days=i), 35.0 if i < hot else 20.0))
+        return {"values": values, "then_years": then_years, "now_years": now_years, "threshold": 30.0, "cmp": "ge",
+                "relative": False, "variable": "temperature_2m_max", "metric": "hot_days", "avg_then": 10.0,
+                "avg_now": 20.0, "direction": 1, "lat": 0, "lon": 0}
+
+    def test_climate_recount_matches_and_catches_tampering(self):
+        raw = self._climate_raw()
+        self.assertEqual(_recount_climate(raw).status, "pass")
+        raw["avg_now"] = 21.0
+        with self.assertRaises(RecountMismatch):
+            _recount_climate(raw)
+
+    def test_weather_recount(self):
+        start = dt.date(2024, 1, 1)
+        rain = [(start + dt.timedelta(days=i), 5.0 if (start + dt.timedelta(days=i)).weekday() >= 5 else 0.0) for i in range(70)]
+        raw = {"rain": rain, "group": "weekend", "country": "GB", "subdiv": None, "threshold": 1.0, "n_group": 20,
+               "rate_group": 100.0, "rate_other": 0.0, "p": 0.0, "start": start, "end": start + dt.timedelta(days=69)}
+        self.assertEqual(_recount_weather_days(raw).status, "pass")
+        raw["rate_other"] = 5.0
+        with self.assertRaises(RecountMismatch):
+            _recount_weather_days(raw)
+
+
+if __name__ == "__main__":
+    unittest.main()

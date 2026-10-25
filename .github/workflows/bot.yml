@@ -83,5 +83,8 @@ jobs:
         working-directory: video
       - run: pip install -r requirements.txt
         working-directory: pipeline
+      - name: Maths and guardrail tests (no video is made if these fail)
+        run: python -m unittest discover -s tests -t .
+        working-directory: pipeline
       - run: python -m reelbot work
         working-directory: pipeline

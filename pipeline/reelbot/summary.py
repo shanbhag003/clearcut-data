@@ -49,7 +49,11 @@ def review_message(draft: dict[str, Any]) -> str:
     summary = draft.get("review_summary") or {}
     text_items = summary.get("text", [])
     visual_items = summary.get("visual", [])
-    blockers = [i for i in text_items + visual_items if i.get("severity") == "blocker"]
+    checks = draft.get("checks") or []
+    station_fail = [{"severity": "blocker", "where": "Data", "plain": c["summary"],
+                     "plain_fix": "Don't post until this is understood. Reply here and we'll look at the data."}
+                    for c in checks if c["status"] == "fail"]
+    blockers = station_fail + [i for i in text_items + visual_items if i.get("severity") == "blocker"]
     polish = [i for i in text_items + visual_items if i.get("severity") != "blocker"]
 
     mark = VERDICT_MARK.get(draft["verdict"], "•")
@@ -70,6 +74,10 @@ def review_message(draft: dict[str, Any]) -> str:
         lines += [_item(n, i, scenes) for n, i in enumerate(polish[:3], 1)]
         if len(polish) > 3:
             lines.append(f"…and {len(polish) - 3} more in Full agent notes")
+
+    if checks:
+        icon = {"pass": "✅", "warn": "⚠️", "fail": "❌", "skip": "➖"}
+        lines += ["", "🔎 <b>Data checks</b>"] + [f"{icon.get(c['status'], '•')} {esc(c['summary'])}" for c in checks]
 
     key = draft.get("key_numbers") or []
     if key:

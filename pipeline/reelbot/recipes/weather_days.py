@@ -191,7 +191,23 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
         "Verdict / confidence": f"{verdict} / {confidence}",
         "Rainy-day threshold": f">= {threshold:g} mm",
     }
+    raw = {
+        "rain": days,
+        "group": params["group"].lower(),
+        "country": country,
+        "subdiv": params.get("subdiv"),
+        "threshold": threshold,
+        "n_group": len(group_days),
+        "rate_group": rate_g,
+        "rate_other": rate_o,
+        "p": test.p_value,
+        "start": start,
+        "end": end,
+        "lat": place["latitude"],
+        "lon": place["longitude"],
+    }
     return RecipeResult(
+        raw=raw,
         scenes=scenes,
         facts=facts,
         sources=[

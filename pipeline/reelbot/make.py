@@ -22,6 +22,7 @@ from .reviewer import review_frames, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
 from .tts import speak
+from .verify import RecountMismatch, run_checks
 from .writer import Package, default_package, write
 
 # Visual animations need this long even if the narration is short.
@@ -90,6 +91,9 @@ def produce(
     params_changed: bool = False,
 ) -> tuple[dict[str, Any], Path]:
     result = run_recipe(topic["recipe"], topic.get("params", {}))
+    # Before any writing: recount the numbers independently (raises on mismatch) and
+    # cross-check against real weather stations. Passing checks add a line to the caption.
+    checks = run_checks(topic["recipe"], result)
     scenes = result.scenes
     package = default_package(topic, result)
     if previous:
@@ -160,6 +164,7 @@ def produce(
             "visual_fix_tried": not visual_ok,
         },
         "key_numbers": result.key_numbers,
+        "checks": checks,
         "storyboard": storyboard,
     }
     return draft, out_dir
@@ -193,6 +198,11 @@ def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str,
             draft, out_dir = produce(state, topic, draft_id)
             draft["platforms"] = list(platforms)
             break
+        except RecountMismatch as e:
+            if telegram.enabled():
+                telegram.send_message(f"🛑 {topic['id']} blocked: the independent recount disagrees with the recipe ({e}). "
+                                      "Nothing was drafted. This needs a code fix.")
+            raise
         except (LLMUnavailable, subprocess.CalledProcessError):
             raise
         except Exception as e:  # bad params from an idea, data API hiccup: skip, don't stall the day
@@ -257,6 +267,9 @@ def revise(draft_id: str, feedback: str, notify: bool = True) -> dict[str, Any] 
         state.setdefault("design_notes", []).extend(f"{draft_id}: {d}" for d in design)
     try:
         draft, out_dir = produce(state, topic, draft_id, feedback=wording, previous=previous, params_changed=bool(new_params))
+    except RecountMismatch as e:
+        telegram.send_message(f"🛑 {draft_id} blocked: the independent recount disagrees ({e}). Nothing changed.")
+        raise
     except (LLMUnavailable, subprocess.CalledProcessError):
         raise
     except Exception as e:
