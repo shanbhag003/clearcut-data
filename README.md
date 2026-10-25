@@ -14,7 +14,7 @@ topics.yaml / LLM ideas ──► recipe (fetch data, run the test, template nar
 | Schedules + rendering | GitHub Actions | unlimited on a public repo, 2,000 min/month private (this uses ~500) |
 | Video template | `video/` (Remotion, React) | free for individuals / teams ≤ 3 |
 | Data + stats | `pipeline/reelbot/recipes/` | Open-Meteo, more sources per recipe |
-| Narration polish, ideas | Gemini → Groq fallback | free API keys |
+| Narration polish, ideas | Claude via your Pro plan (Gemini/Groq optional fallbacks) | no extra cost |
 | Voice | Kokoro (open-source, CPU) | free, commercial use OK |
 | Storage | Cloudflare R2 | 10 GB stored, no egress fees; videos auto-delete after 30 days |
 | Review | Telegram bot | free |
@@ -47,7 +47,8 @@ Commands: `make [--topic ID] [--no-llm] [--no-notify]`, `poll`, `ideas [-n 5]`.
 3. **Cloudflare R2**: create a bucket (keep it private) and an R2 API token with read/write →
    `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
    Instagram fetches the video through a short-lived signed link.
-4. **Gemini**: free key at aistudio.google.com → `GEMINI_API_KEY` (optional `GROQ_API_KEY`).
+4. **Claude**: run `claude setup-token` (needs a Pro/Max plan) → `CLAUDE_CODE_OAUTH_TOKEN`.
+   Each reel uses a few short Sonnet prompts from your plan's allowance. Optional fallbacks: `GEMINI_API_KEY`, `GROQ_API_KEY`.
 5. **Instagram**: switch the account to Professional (Creator/Business). At developers.facebook.com create an app,
    add *Instagram → API setup with Instagram login*, add your account, generate a token with
    `instagram_business_basic` + `instagram_business_content_publish` → `IG_ACCESS_TOKEN`.
@@ -78,5 +79,4 @@ FRED ("stocks always fall in September"), Wikidata ("Nobel winners are older now
 
 - **Open-Meteo's free API is for non-commercial use.** Fine while you build an audience; once the account
   earns money, switch the weather recipe to NOAA GHCN-Daily (public domain) or buy Open-Meteo's plan.
-- Gemini's free tier may use prompts for training. Only public facts are sent.
 - Keep the "Narration is AI-generated" line in captions (it's added automatically).

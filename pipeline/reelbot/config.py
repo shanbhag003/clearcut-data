@@ -37,6 +37,8 @@ def env(name: str, default: str | None = None) -> str | None:
 BRAND = env("BRAND_NAME", "proof.lab")
 HANDLE = env("BRAND_HANDLE", "@proof.lab")
 TTS_VOICE = env("TTS_VOICE", "af_heart")
+# Sonnet is plenty for short narration and uses less of the Pro allowance than Opus.
+CLAUDE_MODEL = env("CLAUDE_MODEL", "sonnet")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")
 # Approved reels are published on the first poll at or after this UTC hour.
 PUBLISH_HOUR_UTC = int(env("PUBLISH_HOUR_UTC", "13") or 13)

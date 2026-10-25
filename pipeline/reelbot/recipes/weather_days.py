@@ -161,7 +161,7 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
                 {"value": total_rainy, "label": f"RAINY DAYS (≥{threshold:g} MM)"},
             ],
             "narration": (
-                f"We pulled {years_word} years of daily rainfall for {city}. "
+                f"We pulled {years_n} years of daily rainfall for {city}. "
                 f"That's {len(days):,} days, including {len(group_days):,} {plural}."
             ),
         },

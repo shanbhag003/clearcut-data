@@ -1,9 +1,12 @@
-"""Free-tier LLM access: Gemini first, Groq as fallback. Both are plain REST calls."""
+"""LLM access at no extra cost: Claude via your Pro/Max subscription first, then the
+Gemini and Groq free tiers as fallbacks if their keys are set."""
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 
 import requests
 
@@ -12,6 +15,30 @@ from . import config
 
 class LLMUnavailable(RuntimeError):
     pass
+
+
+def _claude(prompt: str) -> str:
+    """Claude Code in print mode. Locally it uses your logged-in subscription; in CI it
+    uses CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`). No tools, one answer."""
+    exe = shutil.which("claude")
+    if not exe:
+        raise LLMUnavailable("Claude Code CLI not installed")
+    proc = subprocess.run(
+        [exe, "-p", "--output-format", "json", "--tools", "", "--no-session-persistence",
+         "--model", config.CLAUDE_MODEL],
+        input=prompt + "\n\nReply with the JSON only.",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=180,
+    )
+    try:
+        out = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"exit {proc.returncode}: {(proc.stderr or proc.stdout)[:300]}")
+    if out.get("is_error"):
+        raise RuntimeError(str(out.get("result"))[:300])
+    return out["result"]
 
 
 def _gemini(prompt: str) -> str:
@@ -52,10 +79,11 @@ def _groq(prompt: str) -> str:
 
 def complete_json(prompt: str) -> dict | list:
     errors = []
-    for provider in (_gemini, _groq):
+    for provider in (_claude, _gemini, _groq):
         try:
             text = provider(prompt)
             text = re.sub(r"^```(?:json)?|```$", "", text.strip()).strip()
+            text = text[text.find("{"):text.rfind("}") + 1] or text
             return json.loads(text)
         except LLMUnavailable as e:
             errors.append(str(e))
