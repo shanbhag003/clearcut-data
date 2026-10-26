@@ -67,7 +67,7 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
           const color = bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.36)";
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 24, opacity: Math.min(1, p * 4) }}>
-              <Mono size={30} color={bar.highlight ? colors.ink : colors.muted} style={{ width: 150 }}>
+              <Mono size={30} color={colors.ink} style={{ width: 150, opacity: bar.highlight ? 1 : 0.85 }}>
                 {bar.label}
               </Mono>
               <div style={{ flex: 1, height: 70, display: "flex", alignItems: "center" }}>
@@ -209,7 +209,7 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
           </div>
         </div>
         <Mono size={32} color={colors.ink}>{scene.sample}</Mono>
-        <Mono size={28}>SOURCE · {scene.source}</Mono>
+        <Mono size={30} color={colors.ink}>SOURCE · {scene.source}</Mono>
       </div>
     </Content>
   );

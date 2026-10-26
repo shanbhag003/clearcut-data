@@ -35,32 +35,12 @@ export const Background: React.FC = () => {
   );
 };
 
-export const Header: React.FC<{ brand: string; label: string; progress: number }> = ({
-  brand,
-  label,
-  progress,
-}) => (
-  <div style={{ position: "absolute", top: 200, left: SAFE.side, right: SAFE.side }}>
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        fontFamily: fonts.mono,
-        fontSize: 30,
-        color: colors.muted,
-        letterSpacing: 2,
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 22, height: 22, background: colors.brand, borderRadius: 4 }} />
-        <span style={{ color: colors.ink }}>{brand}</span>
-      </div>
-      <span>{label}</span>
-    </div>
-    <div style={{ marginTop: 20, height: 6, background: colors.faint, borderRadius: 3 }}>
-      <div style={{ width: `${progress * 100}%`, height: "100%", background: colors.accent, borderRadius: 3 }} />
-    </div>
+export const Header: React.FC<{ brand: string }> = ({ brand }) => (
+  // Only a quiet watermark: it marks reposts as ours without competing with the scene.
+  <div style={{ position: "absolute", top: 206, left: SAFE.side, display: "flex", alignItems: "center", gap: 12,
+    fontFamily: fonts.mono, fontSize: 26, letterSpacing: 2, color: colors.ink, opacity: 0.55 }}>
+    <div style={{ width: 18, height: 18, background: colors.brand, borderRadius: 4 }} />
+    <span>{brand}</span>
   </div>
 );
 

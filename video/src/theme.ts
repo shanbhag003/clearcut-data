@@ -30,7 +30,7 @@ export const colors = {
   bg: "#0E0F0B",
   grid: "rgba(243, 238, 227, 0.05)",
   ink: "#F3EEE3",
-  muted: "rgba(243, 238, 227, 0.74)",
+  muted: "rgba(243, 238, 227, 0.84)",
   faint: "rgba(243, 238, 227, 0.14)",
   accent: "var(--accent)",
   brand: THEMES.lime,
@@ -39,5 +39,6 @@ export const colors = {
   panel: "#181A14",
 };
 
-/** Reels UI covers roughly the top 220px and bottom 420px; keep content between. */
-export const SAFE = { top: 300, bottom: 1480, side: 84 };
+/** Reels UI covers roughly the top 220px and bottom 420px. Content sits between top and bottom;
+ * the captions band takes bottom..bottom+110, still clear of Instagram's overlay. */
+export const SAFE = { top: 300, bottom: 1380, side: 84 };

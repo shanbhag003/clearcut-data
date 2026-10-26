@@ -144,6 +144,30 @@ def map_scene(city: str, country: str, lat: float, lon: float, narration: str) -
 
 # ---------------------------------------------------------------- illustration
 
+SUBJECT_PROMPT = """Write the subject of an illustration that opens a short video about {place}.
+Mood and scene: {mood}
+
+Rules:
+- Show 1-2 landmarks or street scenes that are unmistakably {place} and could not be mistaken for another city.
+- Describe them by their look (shape, material, setting), not by names an image model could confuse with a
+  different landmark (for Mumbai, describe "a basalt triumphal archway on the waterfront", never names with "Taj").
+- Nothing from other cities. No text, signs, letters or numbers.
+- One sentence, at most 45 words.
+{feedback}
+Return JSON: {{"subject": "..."}}"""
+
+
+def illustration_subject(place: str, mood: str, feedback: str = "") -> str:
+    """Claude picks what makes `place` recognisable; falls back to the recipe's generic mood."""
+    from .llm import LLMUnavailable, complete_json
+
+    try:
+        out = complete_json(SUBJECT_PROMPT.format(place=place, mood=mood, feedback=f"Fix this problem: {feedback}" if feedback else ""))
+        subject = str(out.get("subject", "")).strip()
+        return subject if 20 <= len(subject) <= 400 else mood
+    except LLMUnavailable:
+        return mood
+
 
 def illustrate(subject: str, dest: Path) -> Path | None:
     """One AI illustration via our Worker. Returns None (and the video simply goes without) on any failure."""

@@ -32,6 +32,8 @@ class RecipeResult:
     theme: str = "lime"
     # What the opening illustration shows (AI-generated, never contains data). None = no illustration.
     illustration: str | None = None
+    # The place the claim is about, e.g. "Mumbai, India", so the illustration and its check get it right.
+    place: str = ""
     # Raw inputs for the independent checks in verify.py. Never saved with the draft.
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 

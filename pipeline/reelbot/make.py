@@ -144,17 +144,32 @@ def produce(
     _pick_variants(draft_id, scenes)
     visuals.ensure_sfx()
     hero = config.RUNS_DIR / draft_id / "hero.jpg"
-    if result.illustration and (hero.exists() or visuals.illustrate(result.illustration, hero)):
+    if result.illustration and not hero.exists():
+        subject = visuals.illustration_subject(result.place, result.illustration)
+        log.append(f"illustration: {subject}")
+        visuals.illustrate(subject, hero)
+    if result.illustration and hero.exists():
         for s in scenes:
             if s["type"] == "hook":
                 s["image"] = f"runs/{draft_id}/hero.jpg"
         result.sources.append("Opening illustration: AI-generated (Cloudflare Workers AI)")
+    for s in scenes:
+        if s["type"] == "hook" and not s["kicker"].startswith(label):
+            s["kicker"] = f"{label} · {s['kicker']}"
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)
-    visual_ok, issues, visual_items = review_frames(out_dir / "frames")
+    visual_ok, issues, visual_items = review_frames(out_dir / "frames", result.place or "a city")
     log += [f"visual: {i}" for i in issues] or ["visual: passed"]
+    art = [i for i in visual_items if i["severity"] == "blocker" and "illustration" in i["where"].lower()]
+    if art and hero.exists():  # wrong landmark or text in the art: draw it again with the problem as feedback
+        subject = visuals.illustration_subject(result.place, result.illustration, art[0]["problem"])
+        log.append(f"illustration redrawn: {subject}")
+        visuals.illustrate(subject, hero)
+        visual_items = [i for i in visual_items if i not in art]
+        visual_ok = not any(i["severity"] == "blocker" for i in visual_items)
+        issues = [x for x in issues if "illustration" not in x.lower()]
     if not visual_ok:
         scenes, package, notes = write(result, scenes, package, owner_feedback + issues)
         log += [f"visual fix writer: {n}" for n in notes]

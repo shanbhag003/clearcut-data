@@ -13,18 +13,19 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   // A slow camera push-in across the whole scene.
-  const drift = interpolate(frame, [0, durationInFrames], [1, 1.07]);
+  const drift = interpolate(frame, [0, durationInFrames], [1, 1.04]);
   const rows = scene.rows;
   const width = 912;
   const labelW = 96;
   const weeks = Math.max(...rows.map((r) => r.cells.length));
   const cellW = (width - labelW) / weeks;
-  const cellH = Math.min(22, 760 / rows.length);
+  const cellH = Math.min(22, 640 / rows.length);
   const shown = interpolate(frame, [8, 8 + 50], [0, rows.length], clamp);
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
-      <svg width={width} height={rows.length * cellH + 4} style={{ overflow: "visible", transform: `scale(${drift})`, transformOrigin: "60% 70%" }}>
+      <div style={{ width, overflow: "hidden", marginTop: 16, paddingLeft: 2 }}>
+      <svg width={width} height={rows.length * cellH + 4} style={{ overflow: "visible", transform: `scale(${drift})`, transformOrigin: "55% 50%" }}>
         {rows.map((row, r) => {
           const visible = Math.min(1, Math.max(0, shown - r));
           return (
@@ -49,6 +50,7 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
           );
         })}
       </svg>
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <div style={{ width: 120, height: 18, borderRadius: 4, background: `linear-gradient(90deg, ${colors.faint}, ${colors.accent})` }} />
         <Mono size={28} color={colors.ink}>{scene.legend}</Mono>

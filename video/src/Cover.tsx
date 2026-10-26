@@ -36,11 +36,10 @@ export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => 
           <div style={{ width: 22, height: 22, background: colors.brand, borderRadius: 4 }} />
           <span style={{ color: colors.ink }}>{brand}</span>
         </div>
-        <span>{label}</span>
       </div>
       <Content justify="center">
         <Mono size={34} color={colors.accent} style={{ letterSpacing: 4 }}>
-          THE CLAIM
+          {label} · THE CLAIM
         </Mono>
         <Headline text={headline} size={128} maxLines={5} still />
         <div

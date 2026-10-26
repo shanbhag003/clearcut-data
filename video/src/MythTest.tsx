@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { CalculateMetadataFunction } from "remotion";
+import { Captions } from "./components/Captions";
 import { Background, Header } from "./components/common";
 import { SceneView } from "./scenes";
 import { FPS, themeStyle } from "./theme";
@@ -39,6 +40,8 @@ const SceneShell: React.FC<{ scene: Scene; frames: number; index: number; sfx: b
   return (
     <AbsoluteFill style={{ opacity: out * Math.min(1, enter * 1.4), transform }}>
       <SceneView scene={scene} />
+      <Captions narration={scene.narration} headline={"headline" in scene ? scene.headline : undefined}
+        frames={scene.durationInFrames ?? frames - 12} />
       {scene.audio ? <Audio src={staticFile(scene.audio)} /> : null}
       {sfx && index > 0 ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.35} /> : null}
       {effects.map(([at, name, volume], i) => (
@@ -50,9 +53,7 @@ const SceneShell: React.FC<{ scene: Scene; frames: number; index: number; sfx: b
   );
 };
 
-export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes, theme, sfx = false }) => {
-  const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+export const MythTest: React.FC<Storyboard> = ({ brand, scenes, theme, sfx = false }) => {
   let from = 0;
   return (
     <AbsoluteFill style={themeStyle(theme)}>
@@ -67,7 +68,7 @@ export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes, theme, sf
         from += frames;
         return seq;
       })}
-      <Header brand={brand} label={label} progress={frame / Math.max(1, durationInFrames - 1)} />
+      <Header brand={brand} />
     </AbsoluteFill>
   );
 };

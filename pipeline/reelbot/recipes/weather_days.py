@@ -241,6 +241,7 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
     return RecipeResult(
         raw=raw,
         theme="rain",
+        place=f"{city}, {place.get('country', country)}",
         illustration=f"{city} city street in heavy rain at dusk, umbrellas, reflections on wet pavement",
         scenes=scenes,
         facts=facts,

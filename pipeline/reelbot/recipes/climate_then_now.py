@@ -262,6 +262,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
     return RecipeResult(
         raw=raw,
         theme="ice" if metric in ("cold_days", "snow_days") else "heat",
+        place=f"{city}, {place.get('country', country)}",
         illustration=(f"{city} city skyline under a scorching sun, heat shimmer rising off the streets, people "
                       f"shading their eyes" if metric in ("hot_days", "warm_nights")
                       else f"{city} city skyline on a freezing winter day, frost and snow"),

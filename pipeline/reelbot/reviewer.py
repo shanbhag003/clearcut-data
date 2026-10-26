@@ -56,7 +56,7 @@ Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scen
 "plain_fix": "what to change, plain English, max 16 words"}}]}}
 """
 
-VISUAL_PROMPT = """You are checking the layout of a 1080x1920 vertical video before it is published. The files
+VISUAL_PROMPT = """You are checking the layout of a 1080x1920 vertical video about {place} before it is published. The files
 {files} in the current folder are one frame per scene, after the animations finish. They are saved at HALF
 size (540x960): double any size you measure (11px in the file = 22px in the video). Judge readability at
 the real phone size, not the file size. Open each image with the
@@ -66,6 +66,10 @@ Read tool. Report only real problems a viewer would notice:
 - an empty-looking or broken scene (missing chart, blank area where content should be)
 - anything inside the top 220px or bottom 420px (covered by Instagram's interface), apart from the small
   brand line and progress bar at the top
+
+- scene 0 may open with an AI illustration. It must plausibly show {place}. A famous landmark from somewhere
+  else (e.g. the Taj Mahal or Agra-style domes in a video about Mumbai) or any readable text in the art is a
+  blocker with where = "scene 0 illustration".
 
 Mark text that is cut off, overlapping or covered by the interface as "blocker"; readability concerns as "suggestion".
 Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scene N", "problem": "...",
@@ -128,10 +132,10 @@ def review_text(
     return _issues(out)
 
 
-def review_frames(frames_dir: Path) -> Review:
+def review_frames(frames_dir: Path, place: str = "a city") -> Review:
     files = sorted(p.name for p in frames_dir.glob("scene-*.png"))
     try:
-        out = look_json(VISUAL_PROMPT.format(files=", ".join(files)), str(frames_dir))
+        out = look_json(VISUAL_PROMPT.format(files=", ".join(files), place=place), str(frames_dir))
     except LLMUnavailable as e:
         return True, [f"(visual review skipped: {e})"], []
     return _issues(out)

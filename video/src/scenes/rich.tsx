@@ -62,11 +62,12 @@ export const IllustratedHook: React.FC<{ scene: HookScene }> = ({ scene }) => {
         <Img src={staticFile(scene.image!)} style={{ width: 1080, height: 1080, objectFit: "cover", transform: `scale(${zoom}) translateY(110px)` }} />
         <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${colors.bg} 0%, rgba(14,15,11,0.15) 22%, rgba(14,15,11,0.35) 60%, ${colors.bg} 100%)` }} />
       </div>
-      <div style={{ position: "absolute", left: 84, right: 84, top: 1060, display: "flex", flexDirection: "column", gap: 28 }}>
+      <div style={{ position: "absolute", left: 84, right: 84, top: 960, display: "flex", flexDirection: "column", gap: 24 }}>
         <Mono size={34} color={colors.accent} style={{ letterSpacing: 4, opacity: fade }}>{scene.kicker.toUpperCase()}</Mono>
-        <Headline text={scene.headline} size={104} delay={8} maxLines={3} />
+        <Headline text={scene.headline} size={100} delay={8} maxLines={3} />
       </div>
-      <Mono size={22} color={colors.muted} style={{ position: "absolute", right: 84, top: 1010, opacity: fade * 0.8 }}>ILLUSTRATION</Mono>
+      <Mono size={26} color={colors.ink} style={{ position: "absolute", right: 84, top: 890, opacity: fade,
+        background: "rgba(14,15,11,0.8)", padding: "6px 12px", borderRadius: 8, letterSpacing: 2 }}>ILLUSTRATION</Mono>
     </>
   );
 };
@@ -99,7 +100,7 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
           </defs>
           <g transform={`translate(${m.width / 2} ${m.height / 2}) scale(${zoom}) translate(${-m.width / 2 + tx} ${-m.height / 2 + ty})`}>
             {m.neighbours.map((d, i) => (
-              <path key={i} d={d} fill={colors.faint} opacity={0.5 * fill} stroke={colors.faint} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <path key={i} d={d} fill={colors.faint} opacity={0.8 * fill} stroke={colors.muted} strokeOpacity={0.4} strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
             <path d={m.country} fill={colors.faint} fillOpacity={fill * 1.6} stroke={colors.ink} strokeWidth={2.2}
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
@@ -111,7 +112,7 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
         <div style={{ position: "absolute", left: 28, bottom: 28, opacity: label, transform: `translateY(${(1 - label) * 20}px)`,
           background: "rgba(14,15,11,0.85)", border: `2px solid var(--accent)`, borderRadius: 16, padding: "16px 22px" }}>
           <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 44, color: colors.ink }}>{scene.cityLabel}</div>
-          <Mono size={24}>{scene.coordLabel}</Mono>
+          <Mono size={28} color={colors.ink}>{scene.coordLabel}</Mono>
         </div>
       </div>
       {scene.note ? <Mono size={28} color={colors.ink}>{scene.note}</Mono> : null}
