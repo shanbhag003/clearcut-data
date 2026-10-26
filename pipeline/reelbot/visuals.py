@@ -143,13 +143,17 @@ def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
     }
 
 
-def map_scene(city: str, country: str, lat: float, lon: float, narration: str) -> dict[str, Any] | None:
-    """The "zoom to the city" scene, or None if there's no outline for the country."""
+def map_scene(city: str, country: str, lat: float, lon: float, narration: str,
+              square_km: float | None = 25) -> dict[str, Any] | None:
+    """The "zoom to the place" scene, or None if there's no outline for the country. With square_km the
+    weather grid square is drawn at true scale; without it the map just marks the place."""
     try:
         m = country_map(country, lat, lon)
     except Exception as e:
         print(f"  map skipped: {e}")
         return None
+    if square_km is None:
+        m.pop("kmPx", None)
     ns, ew = ("N" if lat >= 0 else "S"), ("E" if lon >= 0 else "W")
     return {
         "type": "map",
@@ -157,7 +161,7 @@ def map_scene(city: str, country: str, lat: float, lon: float, narration: str) -
         "map": m,
         "cityLabel": city,
         "coordLabel": f"{abs(lat):.2f}°{ns} · {abs(lon):.2f}°{ew}",
-        "note": "ONE ~25 KM WEATHER GRID SQUARE OVER THE CITY",
+        "note": "ONE ~25 KM WEATHER GRID SQUARE OVER THE CITY" if square_km else None,
         "narration": narration,
     }
 

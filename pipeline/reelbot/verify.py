@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import datetime as dt
 import math
 import random
@@ -247,8 +248,40 @@ def _station_weather_days(raw: dict[str, Any]) -> Check:
     return Check("station", "warn", f"Station gives a different picture: {name}, {numbers}.", detail)
 
 
-RECOUNT = {"climate_then_now": _recount_climate, "weather_days": _recount_weather_days}
-STATION = {"climate_then_now": _station_climate, "weather_days": _station_weather_days}
+def _recount_sourced(raw: dict[str, Any]) -> Check:
+    """Re-evaluate every formula with Python's own arithmetic (not the recipe's calculator)."""
+    import math as _m
+
+    r = raw["research"]
+    names = {f["id"]: float(f["value"]) for f in r.get("facts", []) if any(c["id"] == f["id"] and c["ok"] for c in raw["checks"])}
+    allowed = {"min": min, "max": max, "abs": abs, "sqrt": _m.sqrt, "__builtins__": {}}
+    for c in r.get("calculations", []):
+        if c["id"] not in raw["values"]:
+            continue
+        if not re.fullmatch(r"[\w\s.,+\-*/()]+", c["formula"].replace("**", "*")):
+            raise RecountMismatch(f"formula {c['id']} has characters outside plain arithmetic")
+        mine = float(eval(c["formula"], allowed, dict(names)))  # noqa: S307 - checked above: arithmetic only
+        names[c["id"]] = mine
+        if not math.isclose(mine, raw["values"][c["id"]], rel_tol=1e-9, abs_tol=1e-12):
+            raise RecountMismatch(f"{c['id']}: {mine} vs {raw['values'][c['id']]}")
+    return Check("recount", "pass", "Every calculation re-done independently: they match exactly.",
+                 f"{len(r.get('calculations', []))} formulas")
+
+
+def _citations(raw: dict[str, Any]) -> Check:
+    checks = raw["checks"]
+    ok = [c for c in checks if c["ok"]]
+    bad = [c for c in checks if not c["ok"]]
+    detail = "; ".join(f"{c['label']} ({c['url']}): {c['why']}" for c in checks)
+    if not bad:
+        return Check("sources", "pass", f"All {len(ok)} facts found word for word on their source pages.", detail,
+                     f"Every fact above was checked word for word on its source page ({len(ok)} of {len(checks)})")
+    return Check("sources", "warn", f"{len(ok)} of {len(checks)} facts verified; {len(bad)} dropped because the quote "
+                                    "wasn't on the page.", detail)
+
+
+RECOUNT = {"climate_then_now": _recount_climate, "weather_days": _recount_weather_days, "sourced_claim": _recount_sourced}
+STATION = {"climate_then_now": _station_climate, "weather_days": _station_weather_days, "sourced_claim": _citations}
 
 
 def run_checks(recipe: str, result: RecipeResult) -> list[dict[str, Any]]:

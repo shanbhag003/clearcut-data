@@ -87,7 +87,8 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   // city is drawn from 1:10m data, so it stays detailed this close in).
   const display = Math.min(912 / m.width, 860 / m.height);
   const square = 25 * (m.kmPx ?? 0.3);
-  const target = Math.min(26, Math.max(2.4, 150 / (square * display)));
+  // Without a grid square (non-weather claims) a moderate zoom is enough to show the place.
+  const target = m.kmPx ? Math.min(26, Math.max(2.4, 150 / (square * display))) : 4;
   const zoom = Math.pow(target, fly);
   const boxIn = interpolate(frame, [76, 92], [0, 1], clamp);
   const [cx, cy] = m.city;
@@ -117,9 +118,9 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
             <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6) * (1 - 0.8 * boxIn)} />
             <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse) * (1 - boxIn)} />
-            <rect x={cx - (square * (0.6 + 0.4 * boxIn)) / 2} y={cy - (square * (0.6 + 0.4 * boxIn)) / 2}
+            {m.kmPx ? <rect x={cx - (square * (0.6 + 0.4 * boxIn)) / 2} y={cy - (square * (0.6 + 0.4 * boxIn)) / 2}
               width={square * (0.6 + 0.4 * boxIn)} height={square * (0.6 + 0.4 * boxIn)} fill="var(--accent)" fillOpacity={0.2 * boxIn}
-              stroke="var(--accent)" strokeOpacity={boxIn} strokeWidth={4} vectorEffect="non-scaling-stroke" />
+              stroke="var(--accent)" strokeOpacity={boxIn} strokeWidth={4} vectorEffect="non-scaling-stroke" /> : null}
             <circle cx={cx} cy={cy} r={(14 - 9 * boxIn) / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
           </g>
         </svg>

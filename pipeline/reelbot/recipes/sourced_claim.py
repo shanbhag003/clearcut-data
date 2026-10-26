@@ -1,0 +1,290 @@
+"""Any claim that published facts plus arithmetic can settle, e.g. "The Great Wall is visible from space".
+
+1. A research agent (Claude with web search) gathers the facts, each with a source URL and the
+   exact quote it came from, and writes the test as formulas over those facts.
+2. Code opens every source page and checks the quote, and the number in it, are really there.
+   Unverified facts are dropped; if the test needs one, the claim is INCONCLUSIVE, never guessed.
+3. Code evaluates the formulas (a small safe calculator, no AI) and decides the verdict.
+
+The research is saved into the topic's params on first use, so revisions and re-renders reuse the
+same verified facts instead of searching again.
+"""
+
+from __future__ import annotations
+
+import ast
+import html
+import json
+import math
+import operator
+import re
+import shutil
+import subprocess
+from typing import Any
+from urllib.parse import urlparse
+
+import requests
+
+from .. import config
+from . import RecipeResult, recipe
+
+RESEARCH_PROMPT = """You research a popular claim for a short video that tests it with facts and simple maths.
+Claim: "{claim}"
+{brief}
+Use web search. Find the few facts that settle it, from reliable sources (space agencies, universities,
+encyclopaedias, official statistics). For each fact give the page URL and a SHORT exact quote copied
+word for word from that page that contains the number. Then write the test as formulas.
+
+Rules:
+- Every number the video uses must be a fact with a quote, or a formula over facts. Unit conversions may use
+  plain constants (e.g. 1000 m per km, 3437.75 arcminutes per radian).
+- Formulas may use fact/calculation ids, numbers, + - * / **, parentheses, and min, max, abs, sqrt.
+- "test" compares two ids. Say which verdict a true comparison means for the claim.
+- Pick 2-4 items for a bar chart that share one unit and make the comparison obvious.
+
+Return JSON only:
+{{"facts": [{{"id": "snake_case", "label": "short label", "value": number, "unit": "m", "url": "https://...", "quote": "exact words"}}],
+ "calculations": [{{"id": "snake_case", "label": "short label", "formula": "...", "unit": "..."}}],
+ "test": {{"left": "id", "op": "<" | ">", "right": "id", "if_true": "MYTH" | "TRUE", "explain": "one plain sentence"}},
+ "chart": {{"title": "short title", "unit": "m", "items": [{{"label": "SHORT LABEL", "ref": "id"}}]}},
+ "stat": {{"ref": "id", "label": "SHORT UPPERCASE LABEL", "suffix": " unit or ×"}},
+ "nuance": "one honest caveat sentence (e.g. what is true about the claim)",
+ "location": {{"country": "ISO-2", "lat": number, "lon": number, "label": "place name"}} or null,
+ "mood": "what an opening illustration should show (no text)",
+ "theme": "lime" | "heat" | "rain" | "ice" | "money",
+ "hashtags": ["#..."]}}"""
+
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+       ast.Pow: operator.pow, ast.USub: operator.neg}
+FUNCS = {"min": min, "max": max, "abs": abs, "sqrt": math.sqrt}
+
+
+def safe_eval(formula: str, names: dict[str, float]) -> float:
+    """Arithmetic only: numbers, known names, + - * / **, and min/max/abs/sqrt."""
+    def ev(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.Name) and node.id in names:
+            return float(names[node.id])
+        if isinstance(node, ast.BinOp) and type(node.op) in OPS:
+            return OPS[type(node.op)](ev(node.left), ev(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in OPS:
+            return OPS[type(node.op)](ev(node.operand))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCS:
+            return float(FUNCS[node.func.id](*[ev(a) for a in node.args]))
+        raise ValueError(f"not allowed in a formula: {ast.dump(node)[:60]}")
+
+    return ev(ast.parse(formula, mode="eval"))
+
+
+def _research(claim: str, brief: str) -> dict[str, Any]:
+    exe = shutil.which("claude")
+    if not exe:
+        raise RuntimeError("Claude Code CLI not installed")
+    proc = subprocess.run(
+        [exe, "-p", "--output-format", "json", "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
+         "--no-session-persistence", "--model", config.CLAUDE_MODEL],
+        input=RESEARCH_PROMPT.format(claim=claim, brief=f"Guidance: {brief}" if brief else ""),
+        capture_output=True, text=True, encoding="utf-8", timeout=600,
+    )
+    out = json.loads(proc.stdout)
+    if out.get("is_error"):
+        raise RuntimeError(str(out.get("result"))[:300])
+    text = out["result"]
+    text = text[text.find("{"):text.rfind("}") + 1]
+    return json.loads(text)
+
+
+_page_cache: dict[str, str] = {}
+
+
+def _verified(r: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    facts, checks = {}, []
+    for f in r.get("facts", []):
+        ok, why = verify_fact(f)
+        checks.append({"id": f["id"], "label": f["label"], "url": f["url"], "ok": ok, "why": why})
+        if ok:
+            facts[f["id"]] = f
+    return facts, checks
+
+
+def _page_text(url: str) -> str:
+    if url not in _page_cache:
+        r = requests.get(url, timeout=45, headers={"User-Agent": "clearcut.data fact-check (clearcut.data.003@gmail.com)"})
+        r.raise_for_status()
+        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", r.text, flags=re.S | re.I)
+        text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+        _page_cache[url] = _normalise(text)
+    return _page_cache[url]
+
+
+def _normalise(text: str) -> str:
+    text = text.replace(" ", " ").replace("\xa0", " ").replace("‑", "-").replace("–", "-").replace("—", "-")
+    text = text.replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+WINDOW = 6  # consecutive words that must appear on the page, including the number
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9][a-z0-9.,%'-]*", re.sub(r"\[\d+\]", " ", text))
+
+
+def verify_fact(fact: dict[str, Any]) -> tuple[bool, str]:
+    """A run of WINDOW consecutive words from the quote, containing the fact's number, must be on the page.
+    (Pages format quotes slightly differently: spacing, footnote marks, line breaks.)"""
+    try:
+        page = " ".join(_words(_page_text(fact["url"])))
+    except Exception as e:
+        return False, f"page didn't load ({str(e)[:60]})"
+    words = _words(_normalise(str(fact.get("quote", ""))))
+    value = float(fact["value"])
+    shown = {f"{value:g}", f"{value:,.0f}", f"{value:.0f}", f"{value:.1f}", f"{value:,g}"}
+    hits = [i for i, w in enumerate(words) if any(w.strip(".,").replace(",", "") == x.replace(",", "") for x in shown)]
+    if not hits:
+        return False, f"the number {value:g} isn't in the quote"
+    for i in hits:
+        for start in range(max(0, i - WINDOW + 1), min(i, len(words) - WINDOW) + 1):
+            if " ".join(words[start:start + WINDOW]) in page:
+                return True, "verified"
+    if len(words) < WINDOW and " ".join(words) in page:
+        return True, "verified"
+    return False, "quote not found on the page"
+
+
+def _fmt(value: float) -> str:
+    return f"{value:,.0f}" if abs(value) >= 100 else f"{value:.1f}" if abs(value) >= 1 else f"{value:.2g}"
+
+
+@recipe(
+    "sourced_claim",
+    "Any claim that published facts plus simple maths can settle (sizes, distances, speeds, physics, history "
+    "with numbers), e.g. 'The Great Wall is visible from space'. A research agent finds sourced facts; code "
+    "verifies every quote on its page and does the maths. params: claim (str), optional hook, optional brief.",
+)
+def sourced_claim(params: dict[str, Any]) -> RecipeResult:
+    claim = params["claim"]
+    if not params.get("research"):
+        params["research"] = _research(claim, params.get("brief", ""))  # saved with the topic by make()
+    r = params["research"]
+    facts, checks = _verified(r)
+    needed = {r["test"]["left"], r["test"]["right"]}
+    failed = [c for c in checks if not c["ok"]]
+    if failed and not params.get("research_retried"):
+        # One more search, told exactly which facts failed, before giving up on them.
+        fix = "These facts could not be verified (quote not found on that page). Find each on a different, " \
+              "plain-HTML source and copy the quote exactly: " + "; ".join(f"{c['id']} ({c['why']}, {c['url']})" for c in failed)
+        retry = _research(claim, (params.get("brief", "") + " " + fix).strip())
+        params["research_retried"] = True
+        facts2, checks2 = _verified(retry)
+        if len(facts2) > len(facts) or needed <= set(facts2):
+            params["research"], r, facts, checks = retry, retry, facts2, checks2
+    values: dict[str, float] = {k: float(v["value"]) for k, v in facts.items()}
+    calcs = {}
+    for c in r.get("calculations", []):
+        try:
+            values[c["id"]] = safe_eval(c["formula"], values)
+            calcs[c["id"]] = c
+        except Exception:
+            continue  # a calculation that depends on a dropped fact is dropped too
+
+    test = r["test"]
+    unit_of = {**{k: v.get("unit", "") for k, v in facts.items()}, **{k: v.get("unit", "") for k, v in calcs.items()}}
+    label_of = {**{k: v["label"] for k, v in facts.items()}, **{k: v["label"] for k, v in calcs.items()}}
+    if test["left"] not in values or test["right"] not in values:
+        raise ValueError("The facts needed for the test could not be verified on their source pages "
+                         f"({', '.join(c['label'] + ': ' + c['why'] for c in checks if not c['ok'])})")
+    left, right = values[test["left"]], values[test["right"]]
+    holds = left < right if test["op"] == "<" else left > right
+    verdict = test["if_true"] if holds else ("TRUE" if test["if_true"] == "MYTH" else "MYTH")
+    margin = max(left, right) / max(min(left, right), 1e-12)
+    confidence = "HIGH" if margin >= 3 and all(c["ok"] for c in checks) else "MEDIUM" if margin >= 1.5 else "LOW"
+
+    def show(ref: str) -> dict[str, Any]:
+        v = values[ref]
+        decimals = 0 if abs(v) >= 100 else 1 if abs(v) >= 1 else 2
+        return {"value": round(v, decimals), "decimals": decimals, "suffix": f" {unit_of.get(ref, '')}".rstrip(),
+                "label": label_of[ref].upper()}
+
+    hook = params.get("hook") or claim.rstrip(".?") + "?"
+    key_facts = list(facts)[:3]
+    chart = r.get("chart") or {}
+    bars = [{"label": i["label"][:10], "value": round(values[i["ref"]], 2), "highlight": i["ref"] in (test["left"], test["right"])}
+            for i in chart.get("items", []) if i.get("ref") in values]
+    stat = r.get("stat") or {}
+    stat_ref = stat.get("ref") if stat.get("ref") in values else None
+
+    scenes: list[dict[str, Any]] = [
+        {"type": "hook", "kicker": params.get("kicker", "The claim"), "headline": hook, "narration": hook.replace("*", "")},
+        {
+            "type": "counters",
+            "headline": "What the *sources* say",
+            "items": [show(k) for k in key_facts],
+            "narration": " ".join(f"{facts[k]['label']}: {_fmt(values[k])} {facts[k].get('unit', '')}.".replace(" .", ".") for k in key_facts),
+        },
+    ]
+    if len(bars) >= 2:
+        scenes.append({
+            "type": "bars", "headline": chart.get("title", "The *comparison*"), "unit": f" {chart.get('unit', '')}".rstrip(),
+            "decimals": 0 if max(b["value"] for b in bars) >= 100 else 1, "bars": bars,
+            "note": f"IN {chart.get('unit', '').upper()}" if chart.get("unit") else None,
+            "narration": " ".join(f"{label_of[i['ref']]}: {_fmt(values[i['ref']])} {unit_of.get(i['ref'], '')}.".replace(" .", ".")
+                                  for i in chart.get("items", []) if i.get("ref") in values),
+        })
+    if stat_ref:
+        scenes.append({
+            "type": "stat", "headline": "The gap?",
+            "stat": {"value": round(values[stat_ref], 1), "decimals": 1, "suffix": stat.get("suffix", ""), "label": stat.get("label", label_of[stat_ref].upper())},
+            "narration": test.get("explain", ""),
+        })
+    verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + str(r.get("nuance", ""))
+    scenes += [
+        {"type": "verdict", "verdict": verdict, "confidence": confidence,
+         "headline": "It's a *myth*." if verdict == "MYTH" else "It's *true*.",
+         "sample": f"{len(facts)} SOURCED FACTS · {len(calcs)} CALCULATIONS",
+         "source": ", ".join(sorted({urlparse(f['url']).netloc.removeprefix('www.') for f in facts.values()})).upper()[:60],
+         "narration": verdict_line.strip()},
+        {"type": "cta", "headline": "What should we *test next?*", "subline": "COMMENT A CLAIM BELOW ↓",
+         "narration": "What should we test next? Drop a claim in the comments."},
+    ]
+
+    fact_sheet = {f"{v['label']} ({v.get('unit', '')})".replace(" ()", ""): f"{_fmt(values[k])} — {urlparse(v['url']).netloc}"
+                  for k, v in facts.items()}
+    fact_sheet.update({f"{c['label']} ({c.get('unit', '')})".replace(" ()", ""): f"{_fmt(values[k])} = {c['formula']}"
+                       for k, c in calcs.items()})
+    fact_sheet["Test"] = f"{label_of[test['left']]} {test['op']} {label_of[test['right']]} → {verdict}"
+    fact_sheet["Sources verified"] = f"{sum(c['ok'] for c in checks)} of {len(checks)}"
+    if any(not c["ok"] for c in checks):
+        fact_sheet["Dropped (not verified)"] = "; ".join(f"{c['label']}: {c['why']}" for c in checks if not c["ok"])
+
+    loc = r.get("location") or None
+    if loc:
+        from .. import visuals
+
+        m = visuals.map_scene(loc.get("label", ""), loc["country"], float(loc["lat"]), float(loc["lon"]),
+                              f"Here's {loc.get('label', 'the place')}.", square_km=None)
+        if m:
+            scenes.insert(1, m)
+
+    return RecipeResult(
+        scenes=scenes,
+        facts=fact_sheet,
+        sources=sorted({f"{v['label']}: {v['url']}" for v in facts.values()}),
+        verdict=verdict,
+        confidence=confidence,
+        summary=test.get("explain", ""),
+        hashtags=[h for h in r.get("hashtags", []) if isinstance(h, str)][:4] or ["#mythbusting", "#facts"],
+        key_numbers=[f"{label_of[k]}: {_fmt(values[k])} {unit_of.get(k, '')}".strip() for k in [*key_facts[:2], *([stat_ref] if stat_ref else [])]],
+        method=[f"{v['label']}: {_fmt(values[k])} {v.get('unit', '')} ({urlparse(v['url']).netloc.removeprefix('www.')})".replace("  ", " ")
+                for k, v in facts.items()]
+        + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]
+        + [f"Test: {label_of[test['left']]} {test['op']} {label_of[test['right']]}"],
+        limitations=[str(r.get("nuance", ""))] if r.get("nuance") else [],
+        theme=r.get("theme", "lime") if r.get("theme") in ("lime", "heat", "rain", "ice", "money") else "lime",
+        illustration=r.get("mood"),
+        place=(loc or {}).get("label", "") or claim,
+        raw={"research": r, "values": values, "checks": checks, "test": test},
+    )

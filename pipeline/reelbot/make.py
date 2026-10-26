@@ -289,7 +289,8 @@ def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str,
                 telegram.send_message(f"⚠️ Topic {topic['id']} failed: {e}\nTrying the next one.")
     def record(s: dict[str, Any]) -> None:
         s["counter"] = max(s.get("counter", 0), number)
-        s.setdefault("topics", {}).setdefault(topic["id"], topic).update(status="drafted", draft=draft_id)
+        saved = s.setdefault("topics", {}).setdefault(topic["id"], topic)
+        saved.update(status="drafted", draft=draft_id, params=topic.get("params", {}))  # incl. any research
 
     _save_and_send(store, draft, out_dir, notify, record)
     return draft

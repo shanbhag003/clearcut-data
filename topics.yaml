@@ -12,6 +12,13 @@
     metric: hot_days
     hook: Is Mumbai *hotter* than 30 years ago?
 
+- id: great-wall-from-space
+  recipe: sourced_claim
+  claim: The Great Wall of China is visible from space
+  params:
+    claim: The Great Wall of China is visible from space
+    hook: Can you see the *Great Wall* from space?
+
 - id: nyc-weekend-rain
   recipe: weather_days
   claim: Does it really rain more on weekends in New York?

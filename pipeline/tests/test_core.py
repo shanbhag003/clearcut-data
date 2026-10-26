@@ -112,6 +112,38 @@ class Recount(unittest.TestCase):
             _recount_weather_days(raw)
 
 
+class SourcedClaims(unittest.TestCase):
+    def test_safe_calculator(self):
+        from reelbot.recipes.sourced_claim import safe_eval
+
+        self.assertAlmostEqual(safe_eval("w / (h * 1000) * 3437.75", {"w": 6, "h": 400}), 0.0515662, places=6)
+        self.assertEqual(safe_eval("max(a, b) - abs(-2)", {"a": 3, "b": 5}), 3)
+        for bad in ("__import__('os')", "open('x')", "a.real", "[1, 2]"):
+            with self.assertRaises(Exception):
+                safe_eval(bad, {"a": 1})
+
+    def test_citation_needs_the_quote_and_number_on_the_page(self):
+        from reelbot.recipes import sourced_claim as sc
+
+        url = "https://example.org/wall"
+        sc._page_cache[url] = sc._normalise("Intro. It is 6 m (19 ft 8 in) across the bottom, narrowing up to 5 m across the top.[12] More.")
+        fact = {"value": 6, "url": url, "quote": "and 6 m (19 ft 8 in) across the bottom, narrowing up to 5 m"}
+        self.assertTrue(sc.verify_fact(fact)[0])
+        self.assertFalse(sc.verify_fact({**fact, "value": 7})[0])  # number not in the quote
+        self.assertFalse(sc.verify_fact({**fact, "quote": "it is 6 m wide at every point along its length"})[0])  # not on the page
+
+    def test_recount_catches_a_changed_result(self):
+        from reelbot.verify import RecountMismatch, _recount_sourced
+
+        raw = {"research": {"facts": [{"id": "w", "value": 6}, {"id": "h", "value": 400}],
+                            "calculations": [{"id": "r", "formula": "h * 1000 / w"}]},
+               "checks": [{"id": "w", "ok": True}, {"id": "h", "ok": True}], "values": {"r": 400 * 1000 / 6}}
+        self.assertEqual(_recount_sourced(raw).status, "pass")
+        raw["values"]["r"] = 1.0
+        with self.assertRaises(RecountMismatch):
+            _recount_sourced(raw)
+
+
 class SharedState(unittest.TestCase):
     def test_saving_a_draft_keeps_changes_made_meanwhile(self):
         import tempfile
