@@ -25,7 +25,7 @@ NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/
 MAP_W, MAP_H = 912, 860
 ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, subtle grain texture, dark charcoal "
                       "background, limited palette, cinematic composition, clearly an illustration not a photo, "
-                      "no text, no letters, no numbers, no logos")
+                      "no text, no letters, no numbers, no logos, every sign and number plate left blank")
 
 # ---------------------------------------------------------------- maps
 
@@ -119,6 +119,7 @@ def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
         "country": to_path(target[0]),
         "neighbours": [p for p in neighbours if p],
         "city": [round(cx, 1), round(cy, 1)],
+        "kmPx": round(scale / 111.32, 4),  # map units per km, for drawing the 25 km grid square
         "countryName": target[0]["properties"].get("NAME", country),
     }
 

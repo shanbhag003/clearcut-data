@@ -85,7 +85,7 @@ export type Scene =
 export type MapScene = SceneBase & {
   type: "map";
   headline: string;
-  map: { width: number; height: number; country: string; neighbours: string[]; city: [number, number]; countryName: string };
+  map: { width: number; height: number; country: string; neighbours: string[]; city: [number, number]; countryName: string; kmPx?: number };
   cityLabel: string;
   coordLabel: string;
   note?: string;

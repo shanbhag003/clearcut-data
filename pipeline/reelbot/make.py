@@ -18,7 +18,7 @@ from . import config, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
-from .reviewer import review_frames, review_text
+from .reviewer import review_frames, review_illustration, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
 from .tts import speak
@@ -83,6 +83,24 @@ def _pick_variants(draft_id: str, scenes: list[dict[str, Any]]) -> None:
             scene["variant"] = h % VARIANTS[scene["type"]]
 
 
+ART_ATTEMPTS = 3
+
+
+def _draw_illustration(result: RecipeResult, hero: Path, log: list[str], feedback: str = "") -> None:
+    """Draw, check, redraw: up to ART_ATTEMPTS images. Without a passing one, the video has no illustration."""
+    for attempt in range(1, ART_ATTEMPTS + 1):
+        subject = visuals.illustration_subject(result.place, result.illustration, feedback)
+        if not visuals.illustrate(subject, hero):
+            return
+        ok, problem = review_illustration(hero, result.place, subject, result.illustration)
+        log.append(f"illustration {attempt}: {'passed' if ok else 'rejected: ' + problem} ({subject})")
+        if ok:
+            return
+        feedback = problem
+    hero.unlink(missing_ok=True)
+    log.append("illustration dropped: no attempt passed the check")
+
+
 def _carry_wording(fresh: list[dict[str, Any]], previous: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep the last version's wording on top of freshly computed scene data."""
     fresh_by_type = {s["type"]: s for s in fresh}
@@ -145,9 +163,7 @@ def produce(
     visuals.ensure_sfx()
     hero = config.RUNS_DIR / draft_id / "hero.jpg"
     if result.illustration and not hero.exists():
-        subject = visuals.illustration_subject(result.place, result.illustration)
-        log.append(f"illustration: {subject}")
-        visuals.illustrate(subject, hero)
+        _draw_illustration(result, hero, log)
     if result.illustration and hero.exists():
         for s in scenes:
             if s["type"] == "hook":
@@ -163,10 +179,8 @@ def produce(
     visual_ok, issues, visual_items = review_frames(out_dir / "frames", result.place or "a city")
     log += [f"visual: {i}" for i in issues] or ["visual: passed"]
     art = [i for i in visual_items if i["severity"] == "blocker" and "illustration" in i["where"].lower()]
-    if art and hero.exists():  # wrong landmark or text in the art: draw it again with the problem as feedback
-        subject = visuals.illustration_subject(result.place, result.illustration, art[0]["problem"])
-        log.append(f"illustration redrawn: {subject}")
-        visuals.illustrate(subject, hero)
+    if art and hero.exists():  # the frame check still found a problem in the art: redraw with that feedback
+        _draw_illustration(result, hero, log, feedback=art[0]["problem"])
         visual_items = [i for i in visual_items if i not in art]
         visual_ok = not any(i["severity"] == "blocker" for i in visual_items)
         issues = [x for x in issues if "illustration" not in x.lower()]

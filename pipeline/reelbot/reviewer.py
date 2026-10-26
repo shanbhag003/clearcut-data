@@ -132,6 +132,27 @@ def review_text(
     return _issues(out)
 
 
+ART_PROMPT = """Open {file} in the current folder with the Read tool. It is the opening illustration of a short
+video about {place}. The intended scene: {subject}
+
+Check three things, strictly:
+1. Place: does it plausibly show {place}? A recognisable landmark of a different city or country fails.
+2. Mood: does it show the intended mood ({mood})? A scene that has lost it (e.g. no sun or heat for a heat video) fails.
+3. Text: any readable or pseudo-readable lettering, numbers, signs or logos anywhere fails.
+
+Return JSON: {{"pass": true|false, "problem": "one sentence naming what failed, or empty"}}"""
+
+
+def review_illustration(image: Path, place: str, subject: str, mood: str) -> tuple[bool, str]:
+    try:
+        out = look_json(ART_PROMPT.format(file=image.name, place=place, subject=subject, mood=mood), str(image.parent))
+    except LLMUnavailable as e:
+        return True, f"(illustration check skipped: {e})"
+    if not isinstance(out, dict):
+        return True, ""
+    return bool(out.get("pass")), str(out.get("problem", ""))
+
+
 def review_frames(frames_dir: Path, place: str = "a city") -> Review:
     files = sorted(p.name for p in frames_dir.glob("scene-*.png"))
     try:

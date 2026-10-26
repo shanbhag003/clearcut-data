@@ -12,45 +12,47 @@ const ease = (p: number) => 1 - Math.pow(1 - p, 3);
 export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  // A slow camera push-in across the whole scene.
-  const drift = interpolate(frame, [0, durationInFrames], [1, 1.04]);
+  // A slow camera push-in on the squares only, so the year labels never get cropped.
+  const drift = interpolate(frame, [0, durationInFrames], [1, 1.05]);
   const rows = scene.rows;
   const width = 912;
-  const labelW = 96;
+  const labelW = 100;
   const weeks = Math.max(...rows.map((r) => r.cells.length));
-  const cellW = (width - labelW) / weeks;
+  const gridW = width - labelW;
+  const cellW = gridW / weeks;
   const cellH = Math.min(22, 640 / rows.length);
+  const gridH = rows.length * cellH;
   const shown = interpolate(frame, [8, 8 + 50], [0, rows.length], clamp);
+  const labelRows = rows.map((r, i) => i).filter((i) => i % 10 === 0 || i === rows.length - 1);
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
-      <div style={{ width, overflow: "hidden", marginTop: 16, paddingLeft: 2 }}>
-      <svg width={width} height={rows.length * cellH + 4} style={{ overflow: "visible", transform: `scale(${drift})`, transformOrigin: "55% 50%" }}>
-        {rows.map((row, r) => {
-          const visible = Math.min(1, Math.max(0, shown - r));
-          return (
-            <g key={r} opacity={visible}>
-              {r % 10 === 0 || r === rows.length - 1 ? (
-                <text x={0} y={r * cellH + cellH / 2} dominantBaseline="middle" fill={colors.ink} fontFamily={fonts.mono} fontSize={28}>
-                  {row.label}
-                </text>
-              ) : null}
-              {row.cells.map((v, c) => (
-                <rect
-                  key={c}
-                  x={labelW + c * cellW}
-                  y={r * cellH}
-                  width={cellW - 1}
-                  height={cellH - 1}
-                  fill={v > 0 ? colors.accent : colors.faint}
-                  opacity={v > 0 ? 0.4 + 0.6 * v : 0.7}
-                />
-              ))}
-            </g>
-          );
-        })}
+      <svg width={width} height={gridH + 8} style={{ marginTop: 12 }}>
+        <defs>
+          <clipPath id="stripes-clip"><rect x={labelW} y={0} width={gridW} height={gridH} /></clipPath>
+        </defs>
+        {labelRows.map((r) => (
+          <text key={r} x={labelW - 16} y={r * cellH + cellH / 2} textAnchor="end" dominantBaseline="middle"
+            fill={colors.ink} fontFamily={fonts.mono} fontSize={28} opacity={Math.min(1, Math.max(0, shown - r))}>
+            {rows[r].label}
+          </text>
+        ))}
+        <g clipPath="url(#stripes-clip)">
+          <g transform={`translate(${labelW + gridW / 2} ${gridH / 2}) scale(${drift}) translate(${-labelW - gridW / 2} ${-gridH / 2})`}>
+            {rows.map((row, r) => {
+              const visible = Math.min(1, Math.max(0, shown - r));
+              return (
+                <g key={r} opacity={visible}>
+                  {row.cells.map((v, c) => (
+                    <rect key={c} x={labelW + c * cellW} y={r * cellH} width={cellW - 1} height={cellH - 1}
+                      fill={v > 0 ? colors.accent : colors.faint} opacity={v > 0 ? 0.4 + 0.6 * v : 0.7} />
+                  ))}
+                </g>
+              );
+            })}
+          </g>
+        </g>
       </svg>
-      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <div style={{ width: 120, height: 18, borderRadius: 4, background: `linear-gradient(90deg, ${colors.faint}, ${colors.accent})` }} />
         <Mono size={28} color={colors.ink}>{scene.legend}</Mono>

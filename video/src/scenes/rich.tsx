@@ -79,8 +79,13 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const m = scene.map;
   const draw = ease(interpolate(frame, [4, 34], [0, 1], clamp));
   const fill = interpolate(frame, [24, 40], [0, 1], clamp);
-  const fly = ease(interpolate(frame, [34, 78], [0, 1], clamp));
-  const zoom = 1 + 1.4 * fly;
+  const fly = ease(interpolate(frame, [34, 82], [0, 1], clamp));
+  // Zoom so the 25 km square ends up ~70px on screen (between 2.4x and 9x).
+  const display = Math.min(912 / m.width, 860 / m.height);
+  const square = 25 * (m.kmPx ?? 0.3);
+  const target = Math.min(9, Math.max(2.4, 70 / (square * display)));
+  const zoom = 1 + (target - 1) * fly;
+  const boxIn = interpolate(frame, [76, 92], [0, 1], clamp);
   const [cx, cy] = m.city;
   const tx = (m.width / 2 - cx) * fly;
   const ty = (m.height / 2 - cy) * fly;
@@ -100,13 +105,15 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
           </defs>
           <g transform={`translate(${m.width / 2} ${m.height / 2}) scale(${zoom}) translate(${-m.width / 2 + tx} ${-m.height / 2 + ty})`}>
             {m.neighbours.map((d, i) => (
-              <path key={i} d={d} fill={colors.faint} opacity={0.8 * fill} stroke={colors.muted} strokeOpacity={0.4} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <path key={i} d={d} fill="rgba(243,238,227,0.07)" opacity={fill} stroke={colors.muted} strokeOpacity={0.35} strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
-            <path d={m.country} fill={colors.faint} fillOpacity={fill * 1.6} stroke={colors.ink} strokeWidth={2.2}
+            <path d={m.country} fill="rgba(243,238,227,0.2)" fillOpacity={fill} stroke={colors.ink} strokeWidth={2.4}
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
             <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6)} />
             <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse)} />
             <circle cx={cx} cy={cy} r={9 / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
+            <rect x={cx - square / 2} y={cy - square / 2} width={square} height={square} fill="none" stroke="var(--accent)"
+              strokeWidth={3} vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - boxIn} />
           </g>
         </svg>
         <div style={{ position: "absolute", left: 28, bottom: 28, opacity: label, transform: `translateY(${(1 - label) * 20}px)`,
@@ -115,7 +122,7 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
           <Mono size={28} color={colors.ink}>{scene.coordLabel}</Mono>
         </div>
       </div>
-      {scene.note ? <Mono size={28} color={colors.ink}>{scene.note}</Mono> : null}
+      {scene.note ? <Mono size={30} color={colors.ink}>{scene.note}</Mono> : null}
     </Content>
   );
 };
@@ -139,18 +146,18 @@ export const Cards: React.FC<{ scene: CardsScene }> = ({ scene }) => {
               display: "flex", flexDirection: "column", gap: 14,
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <Mono size={30} color={colors.ink}>{card.title}</Mono>
+                <Mono size={34} color={colors.ink}>{card.title}</Mono>
                 <Icon name={card.icon} size={56} color={card.highlight ? "var(--accent)" : colors.muted} />
               </div>
               <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 104, lineHeight: 1, color: card.highlight ? "var(--accent)" : colors.ink }}>
                 {counterText({ value: card.value, label: "" }, count)}
               </div>
-              <Mono size={26}>{card.unit}</Mono>
+              <Mono size={30} color={colors.ink}>{card.unit}</Mono>
             </div>
           );
         })}
       </div>
-      {scene.note ? <Mono size={28} color={colors.ink}>{scene.note}</Mono> : null}
+      {scene.note ? <Mono size={30} color={colors.ink}>{scene.note}</Mono> : null}
     </Content>
   );
 };

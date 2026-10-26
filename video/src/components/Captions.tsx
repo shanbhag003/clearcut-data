@@ -20,7 +20,13 @@ const phrases = (text: string): string[] => {
     }
   }
   if (current.length) out.push(current.join(" "));
-  return out;
+  // Fold tiny leftovers ("week.") into the phrase before them.
+  return out.reduce<string[]>((acc, p) => {
+    if (acc.length && p.split(" ").length <= 2 && (acc[acc.length - 1] + " " + p).length <= MAX_CHARS + 14) {
+      acc[acc.length - 1] += " " + p;
+    } else acc.push(p);
+    return acc;
+  }, []);
 };
 
 const norm = (s: string) => s.replace(/\*/g, "").replace(/[^\w]+/g, " ").trim().toLowerCase();
