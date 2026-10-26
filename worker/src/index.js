@@ -5,6 +5,7 @@
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== "POST") return new Response("clearcut.data bot");
+    if (new URL(request.url).pathname === "/illustrate") return illustrate(request, env);
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
       return new Response("forbidden", { status: 403 });
     }
@@ -20,6 +21,19 @@ export default {
     return new Response("ok");
   },
 };
+
+// Free AI illustration for the pipeline (Workers AI daily allowance). Same shared secret as the
+// webhook, sent by our own render job; returns {"image": "<base64 jpeg>"}.
+async function illustrate(request, env) {
+  if (request.headers.get("X-Clearcut-Secret") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+  const { prompt, steps = 6 } = await request.json();
+  try {
+    const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps });
+    return Response.json(result);
+  } catch (e) {
+    return Response.json({ error: String(e?.message ?? e) }, { status: 502 });
+  }
+}
 
 // Stops the button spinner straight away; Telegram only allows this for a few minutes.
 function answerTap(env, id) {

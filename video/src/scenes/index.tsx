@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import { Content, counterText, formatNumber, Headline, Mono, useEnter } from "../components/common";
 import { BarsColumns, Calendar, CountersGrid, StatRing, Stripes } from "./extra";
+import { Cards, IllustratedHook, MapView } from "./rich";
 
 const Hook: React.FC<{ scene: HookScene }> = ({ scene }) => {
   const k = useEnter(0);
@@ -229,7 +230,7 @@ const Cta: React.FC<{ scene: CtaScene }> = ({ scene }) => {
 export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
   switch (scene.type) {
     case "hook":
-      return <Hook scene={scene} />;
+      return scene.image ? <IllustratedHook scene={scene} /> : <Hook scene={scene} />;
     case "counters":
       return scene.variant === 1 ? <CountersGrid scene={scene} /> : <Counters scene={scene} />;
     case "bars":
@@ -246,5 +247,9 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
       return <Stripes scene={scene} />;
     case "calendar":
       return <Calendar scene={scene} />;
+    case "map":
+      return <MapView scene={scene} />;
+    case "cards":
+      return <Cards scene={scene} />;
   }
 };

@@ -1,6 +1,6 @@
 // Signature visuals (one per recipe) and alternative layouts for the common scenes.
 import React from "react";
-import { interpolate, useCurrentFrame } from "remotion";
+import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { Content, counterText, formatNumber, Headline, Mono } from "../components/common";
 import { colors, fonts } from "../theme";
 import type { BarsScene, CalendarScene, CountersScene, StatScene, StripesScene } from "../types";
@@ -11,6 +11,9 @@ const ease = (p: number) => 1 - Math.pow(1 - p, 3);
 /** Climate: every week of every year, brighter = more qualifying days. Rows reveal top to bottom. */
 export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  // A slow camera push-in across the whole scene.
+  const drift = interpolate(frame, [0, durationInFrames], [1, 1.07]);
   const rows = scene.rows;
   const width = 912;
   const labelW = 96;
@@ -21,7 +24,7 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
-      <svg width={width} height={rows.length * cellH + 4} style={{ overflow: "visible" }}>
+      <svg width={width} height={rows.length * cellH + 4} style={{ overflow: "visible", transform: `scale(${drift})`, transformOrigin: "60% 70%" }}>
         {rows.map((row, r) => {
           const visible = Math.min(1, Math.max(0, shown - r));
           return (

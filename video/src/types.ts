@@ -18,7 +18,7 @@ export type Counter = {
   label: string;
 };
 
-export type HookScene = SceneBase & { type: "hook"; kicker: string; headline: string };
+export type HookScene = SceneBase & { type: "hook"; kicker: string; headline: string; /** Illustration, path in public/. */ image?: string };
 export type CountersScene = SceneBase & { type: "counters"; headline: string; items: Counter[] };
 export type BarsScene = SceneBase & {
   type: "bars";
@@ -77,7 +77,25 @@ export type Scene =
   | VerdictScene
   | CtaScene
   | StripesScene
-  | CalendarScene;
+  | CalendarScene
+  | MapScene
+  | CardsScene;
+
+/** Country outline (SVG paths in a width x height box) with the city marked. */
+export type MapScene = SceneBase & {
+  type: "map";
+  headline: string;
+  map: { width: number; height: number; country: string; neighbours: string[]; city: [number, number]; countryName: string };
+  cityLabel: string;
+  coordLabel: string;
+  note?: string;
+};
+export type CardsScene = SceneBase & {
+  type: "cards";
+  headline: string;
+  cards: { title: string; value: number; unit: string; icon: string; highlight?: boolean }[];
+  note?: string;
+};
 
 export type Storyboard = {
   id: string;
@@ -86,5 +104,7 @@ export type Storyboard = {
   brand: string;
   /** Accent colour: lime | heat | rain | ice | money. */
   theme?: string;
+  /** Play the synthesised sound effects in public/sfx/. */
+  sfx?: boolean;
   scenes: Scene[];
 };

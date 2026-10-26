@@ -30,6 +30,8 @@ class RecipeResult:
     format: str = "TESTED"
     # Accent colour for the video: lime | heat | rain | ice | money (see video/src/theme.ts).
     theme: str = "lime"
+    # What the opening illustration shows (AI-generated, never contains data). None = no illustration.
+    illustration: str | None = None
     # Raw inputs for the independent checks in verify.py. Never saved with the draft.
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 

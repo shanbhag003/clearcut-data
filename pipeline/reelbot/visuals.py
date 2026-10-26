@@ -1,0 +1,221 @@
+"""Assets for the richer scenes: map outlines, the AI illustration and sound effects.
+
+- Maps: Natural Earth 1:50m country outlines (public domain), projected and simplified into
+  SVG paths, so the video can draw the country and zoom to the city.
+- Illustration: one image per video from Cloudflare Workers AI (free daily allowance) through
+  our own Worker. It never carries data: every number on screen is drawn by code on top of it.
+- Sound effects: synthesised here (whoosh, tick, thud, pop), so there's no licensing question.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import requests
+import soundfile as sf
+
+from . import config
+
+NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson"
+MAP_W, MAP_H = 912, 860
+ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, subtle grain texture, dark charcoal "
+                      "background, limited palette, cinematic composition, clearly an illustration not a photo, "
+                      "no text, no letters, no numbers, no logos")
+
+# ---------------------------------------------------------------- maps
+
+
+def _countries() -> list[dict[str, Any]]:
+    path = config.MODELS_DIR / "maps" / "ne_50m_admin_0_countries.geojson"
+    if not path.exists() or path.stat().st_size == 0:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        r = requests.get(NATURAL_EARTH, timeout=120)
+        r.raise_for_status()
+        path.write_bytes(r.content)
+    return json.loads(path.read_text(encoding="utf-8"))["features"]
+
+
+def _iso(props: dict[str, Any]) -> str:
+    # Natural Earth marks a few countries (France, Norway) -99 in ISO_A2; the _EH field fixes that.
+    code = props.get("ISO_A2")
+    return props.get("ISO_A2_EH", code) if code in (None, "-99") else code
+
+
+def _rings(geometry: dict[str, Any]) -> list[list[list[float]]]:
+    polys = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
+    return [ring for poly in polys for ring in poly]
+
+
+def _simplify(points: list[tuple[float, float]], tol: float) -> list[tuple[float, float]]:
+    """Douglas-Peucker on projected pixels."""
+    if len(points) < 3:
+        return points
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(points) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (x1, y1), (x2, y2) = points[a], points[b]
+        dx, dy = x2 - x1, y2 - y1
+        norm = math.hypot(dx, dy)
+        best, idx = 0.0, None
+        for i in range(a + 1, b):
+            x, y = points[i]
+            # Closed rings start and end on the same point: use plain distance from it.
+            d = abs(dy * x - dx * y + x2 * y1 - y2 * x1) / norm if norm > 1e-9 else math.hypot(x - x1, y - y1)
+            if d > best:
+                best, idx = d, i
+        if idx is not None and best > tol:
+            keep[idx] = True
+            stack += [(a, idx), (idx, b)]
+    return [p for p, k in zip(points, keep) if k]
+
+
+def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
+    """SVG paths for `country` (bright) and its neighbours in view (faint), plus the city's position."""
+    features = _countries()
+    target = [f for f in features if _iso(f["properties"]) == country.upper()]
+    if not target:
+        raise ValueError(f"No map outline for country {country}")
+    # Fit the view to the landmass the city is on (or the largest one), so Alaska or far-off
+    # islands don't shrink the map.
+    rings = sorted(_rings(target[0]["geometry"]), key=len, reverse=True)
+
+    def contains(ring: list[list[float]]) -> bool:
+        xs, ys = [q[0] for q in ring], [q[1] for q in ring]
+        return min(xs) - 1 <= lon <= max(xs) + 1 and min(ys) - 1 <= lat <= max(ys) + 1
+
+    main = next((r for r in rings if contains(r) and len(r) > 20), rings[0])
+    lons = [p[0] for p in main] + [lon]
+    lats = [p[1] for p in main] + [lat]
+    lon0, lon1, lat0, lat1 = min(lons), max(lons), min(lats), max(lats)
+    pad_lon, pad_lat = (lon1 - lon0) * 0.08, (lat1 - lat0) * 0.08
+    lon0, lon1, lat0, lat1 = lon0 - pad_lon, lon1 + pad_lon, lat0 - pad_lat, lat1 + pad_lat
+    kx = math.cos(math.radians((lat0 + lat1) / 2))
+    scale = min(MAP_W / ((lon1 - lon0) * kx), MAP_H / (lat1 - lat0))
+    width, height = round((lon1 - lon0) * kx * scale), round((lat1 - lat0) * scale)
+
+    def project(p: list[float]) -> tuple[float, float]:
+        return ((p[0] - lon0) * kx * scale, (lat1 - p[1]) * scale)
+
+    def to_path(feature: dict[str, Any]) -> str:
+        parts = []
+        for ring in _rings(feature["geometry"]):
+            pts = _simplify([project(p) for p in ring], 0.9)
+            if len(pts) >= 3 and any(-50 <= x <= width + 50 and -50 <= y <= height + 50 for x, y in pts):
+                parts.append("M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z")
+        return "".join(parts)
+
+    neighbours = [to_path(f) for f in features if f is not target[0]]
+    cx, cy = project([lon, lat])
+    return {
+        "width": width,
+        "height": height,
+        "country": to_path(target[0]),
+        "neighbours": [p for p in neighbours if p],
+        "city": [round(cx, 1), round(cy, 1)],
+        "countryName": target[0]["properties"].get("NAME", country),
+    }
+
+
+def map_scene(city: str, country: str, lat: float, lon: float, narration: str) -> dict[str, Any] | None:
+    """The "zoom to the city" scene, or None if there's no outline for the country."""
+    try:
+        m = country_map(country, lat, lon)
+    except Exception as e:
+        print(f"  map skipped: {e}")
+        return None
+    ns, ew = ("N" if lat >= 0 else "S"), ("E" if lon >= 0 else "W")
+    return {
+        "type": "map",
+        "headline": f"Zooming in on *{city}*",
+        "map": m,
+        "cityLabel": city,
+        "coordLabel": f"{abs(lat):.2f}°{ns} · {abs(lon):.2f}°{ew}",
+        "note": "ONE ~25 KM WEATHER GRID SQUARE OVER THE CITY",
+        "narration": narration,
+    }
+
+
+# ---------------------------------------------------------------- illustration
+
+
+def illustrate(subject: str, dest: Path) -> Path | None:
+    """One AI illustration via our Worker. Returns None (and the video simply goes without) on any failure."""
+    secret = config.env("TELEGRAM_WEBHOOK_SECRET")
+    if not secret:
+        return None
+    try:
+        r = requests.post(
+            f"{config.env('WORKER_URL', 'https://clearcut-bot.kshanbhag231.workers.dev')}/illustrate",
+            headers={"X-Clearcut-Secret": secret},
+            json={"prompt": f"{subject}, {ILLUSTRATION_STYLE}"},
+            timeout=120,
+        )
+        r.raise_for_status()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(base64.b64decode(r.json()["image"]))
+        return dest
+    except Exception as e:  # the illustration is decoration; never block a draft on it
+        print(f"  illustration skipped: {e}")
+        return None
+
+
+# ---------------------------------------------------------------- sound effects
+
+RATE = 44100
+
+
+def _env(n: int, attack: float, decay: float) -> np.ndarray:
+    t = np.arange(n) / RATE
+    return np.minimum(1, t / max(attack, 1e-4)) * np.exp(-t / decay)
+
+
+def _whoosh() -> np.ndarray:
+    n = int(0.45 * RATE)
+    noise = np.random.default_rng(1).standard_normal(n)
+    # Sweep a simple low-pass upwards by blending smoothed and raw noise.
+    smooth = np.convolve(noise, np.ones(40) / 40, mode="same")
+    mix = np.linspace(0, 1, n) ** 2
+    t = np.arange(n) / RATE
+    swell = np.sin(np.pi * t / t[-1]) ** 2
+    return 0.35 * swell * ((1 - mix) * smooth * 4 + mix * noise * 0.3)
+
+
+def _tick() -> np.ndarray:
+    n = int(0.06 * RATE)
+    t = np.arange(n) / RATE
+    return 0.4 * np.sin(2 * np.pi * 1800 * t) * _env(n, 0.001, 0.012)
+
+
+def _thud() -> np.ndarray:
+    n = int(0.6 * RATE)
+    t = np.arange(n) / RATE
+    freq = 90 * np.exp(-t * 4) + 45
+    body = np.sin(2 * np.pi * np.cumsum(freq) / RATE) * _env(n, 0.002, 0.18)
+    click = np.random.default_rng(2).standard_normal(n) * _env(n, 0.0005, 0.01) * 0.3
+    return 0.8 * (body + click)
+
+
+def _pop() -> np.ndarray:
+    n = int(0.12 * RATE)
+    t = np.arange(n) / RATE
+    return 0.45 * np.sin(2 * np.pi * (600 + 900 * np.exp(-t * 40)) * t) * _env(n, 0.001, 0.035)
+
+
+SOUNDS = {"whoosh": _whoosh, "tick": _tick, "thud": _thud, "pop": _pop}
+
+
+def ensure_sfx() -> None:
+    """Writes video/public/sfx/<name>.wav once."""
+    folder = config.VIDEO_DIR / "public" / "sfx"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, make in SOUNDS.items():
+        path = folder / f"{name}.wav"
+        if not path.exists():
+            sf.write(path, np.clip(make(), -1, 1).astype(np.float32), RATE)

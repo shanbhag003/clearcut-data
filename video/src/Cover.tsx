@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Background, Content, Headline, Mono } from "./components/common";
 import { colors, fonts, SAFE, themeStyle } from "./theme";
 import type { Storyboard } from "./types";
@@ -8,9 +8,16 @@ import type { Storyboard } from "./types";
 export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => {
   const hook = scenes.find((s) => s.type === "hook");
   const headline = hook && "headline" in hook ? hook.headline : "";
+  const image = hook && hook.type === "hook" ? hook.image : undefined;
   return (
     <AbsoluteFill style={themeStyle(theme)}>
       <Background />
+      {image ? (
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1250, overflow: "hidden" }}>
+          <Img src={staticFile(image)} style={{ width: 1080, height: 1080, objectFit: "cover", transform: "scale(1.12) translateY(90px)" }} />
+          <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${colors.bg} 0%, rgba(14,15,11,0.1) 25%, rgba(14,15,11,0.45) 62%, ${colors.bg} 100%)` }} />
+        </div>
+      ) : null}
       <div
         style={{
           position: "absolute",

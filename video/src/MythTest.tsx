@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { CalculateMetadataFunction } from "remotion";
 import { Background, Header } from "./components/common";
 import { SceneView } from "./scenes";
@@ -16,18 +16,41 @@ export const calculateMythTestMetadata: CalculateMetadataFunction<Storyboard> = 
   durationInFrames: props.scenes.reduce((sum, s) => sum + sceneFrames(s), 0),
 });
 
-const SceneShell: React.FC<{ scene: Scene; frames: number }> = ({ scene, frames }) => {
+// Sound effects per scene type: [frame within the scene, sound, volume].
+const SFX: Record<string, (scene: Scene) => [number, string, number][]> = {
+  counters: (s) => ("items" in s ? s.items : []).map((_, i) => [14 + i * 16, "tick", 0.5]),
+  bars: (s) => ("bars" in s ? s.bars : []).map((_, i) => [14 + i * 5, "tick", 0.25]),
+  cards: (s) => ("cards" in s ? s.cards : []).map((_, i) => [14 + i * 9, "pop", 0.55]),
+  map: () => [[40, "pop", 0.6]],
+  stat: () => [[48, "pop", 0.5]],
+  verdict: () => [[8, "thud", 0.8]],
+};
+
+const SceneShell: React.FC<{ scene: Scene; frames: number; index: number; sfx: boolean }> = ({ scene, frames, index, sfx }) => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  // Each cut enters differently (rise, slide in, settle) so the rhythm doesn't feel templated.
+  const enter = index === 0 ? 1 : spring({ frame, fps, config: { damping: 18, mass: 0.7 } });
+  const style = index % 3;
+  const transform =
+    style === 0 ? `translateY(${(1 - enter) * 90}px)` : style === 1 ? `translateX(${(1 - enter) * 140}px)` : `scale(${0.9 + 0.1 * enter})`;
   const out = interpolate(frame, [frames - 6, frames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const effects = sfx ? (SFX[scene.type]?.(scene) ?? []) : [];
   return (
-    <AbsoluteFill style={{ opacity: out }}>
+    <AbsoluteFill style={{ opacity: out * Math.min(1, enter * 1.4), transform }}>
       <SceneView scene={scene} />
       {scene.audio ? <Audio src={staticFile(scene.audio)} /> : null}
+      {sfx && index > 0 ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.35} /> : null}
+      {effects.map(([at, name, volume], i) => (
+        <Sequence key={i} from={at} layout="none">
+          <Audio src={staticFile(`sfx/${name}.wav`)} volume={volume} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 };
 
-export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => {
+export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes, theme, sfx = false }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   let from = 0;
@@ -38,7 +61,7 @@ export const MythTest: React.FC<Storyboard> = ({ brand, label, scenes, theme }) 
         const frames = sceneFrames(scene);
         const seq = (
           <Sequence key={i} from={from} durationInFrames={frames} name={`${i}-${scene.type}`}>
-            <SceneShell scene={scene} frames={frames} />
+            <SceneShell scene={scene} frames={frames} index={i} sfx={sfx} />
           </Sequence>
         );
         from += frames;

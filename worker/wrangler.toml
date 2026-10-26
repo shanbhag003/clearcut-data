@@ -10,4 +10,7 @@ GITHUB_REPO = "shanbhag003/clearcut-data"
 binding = "BUCKET"
 bucket_name = "proof-lab-reels" # the R2 bucket kept its original name
 
+[ai]
+binding = "AI"
+
 # Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET, GITHUB_TOKEN

@@ -12,6 +12,7 @@ from typing import Any
 import holidays
 
 from ..stats import format_p, two_proportion_test, verdict_for_claim
+from .. import visuals
 from . import RecipeResult, openmeteo, recipe
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -233,9 +234,14 @@ def weather_days(params: dict[str, Any]) -> RecipeResult:
     }
     if calendar:  # the calendar says more than the 100-day grid for weekday claims
         scenes = [calendar if s["type"] == "waffle" else s for s in scenes]
+    city_map = visuals.map_scene(city, country, place["latitude"], place["longitude"],
+                                 f"We looked at the weather grid square over {city}, about 25 kilometres across.")
+    if city_map:
+        scenes.insert(1, city_map)
     return RecipeResult(
         raw=raw,
         theme="rain",
+        illustration=f"{city} city street in heavy rain at dusk, umbrellas, reflections on wet pavement",
         scenes=scenes,
         facts=facts,
         sources=[

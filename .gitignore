@@ -25,3 +25,4 @@ brand/profile-preview.png
 *.log
 .DS_Store
 Thumbs.db
+video/public/sfx/

@@ -1,0 +1,155 @@
+// Richer scenes: the animated map, flip-in cards, icons and the illustrated opening.
+import React from "react";
+import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Content, counterText, Headline, Mono } from "../components/common";
+import { colors, fonts } from "../theme";
+import type { CardsScene, HookScene, MapScene } from "../types";
+
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const ease = (p: number) => 1 - Math.pow(1 - p, 3);
+
+export const Icon: React.FC<{ name: string; size?: number; color?: string }> = ({ name, size = 64, color = colors.accent }) => {
+  const s = { width: size, height: size };
+  switch (name) {
+    case "sun":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <circle cx="32" cy="32" r="12" fill={color} />
+          {Array.from({ length: 8 }).map((_, i) => (
+            <rect key={i} x="30" y="4" width="4" height="11" rx="2" fill={color} transform={`rotate(${i * 45} 32 32)`} />
+          ))}
+        </svg>
+      );
+    case "thermometer":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <rect x="26" y="6" width="12" height="38" rx="6" fill="none" stroke={color} strokeWidth="4" />
+          <circle cx="32" cy="48" r="10" fill={color} />
+          <rect x="29.5" y="20" width="5" height="26" rx="2.5" fill={color} />
+        </svg>
+      );
+    case "rain":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <path d="M18 34a12 12 0 0 1 2-23 15 15 0 0 1 28 5 9 9 0 0 1-2 18z" fill={color} />
+          {[20, 32, 44].map((x) => (
+            <rect key={x} x={x} y="40" width="4" height="14" rx="2" fill={color} transform={`rotate(15 ${x} 47)`} />
+          ))}
+        </svg>
+      );
+    case "snow":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          {[0, 60, 120].map((r) => (
+            <rect key={r} x="30" y="6" width="4" height="52" rx="2" fill={color} transform={`rotate(${r} 32 32)`} />
+          ))}
+        </svg>
+      );
+    default:
+      return <svg viewBox="0 0 64 64" style={s}><circle cx="32" cy="32" r="20" fill={color} /></svg>;
+  }
+};
+
+/** Hook with an illustration: slow push-in on the art, headline over a dark fade. */
+export const IllustratedHook: React.FC<{ scene: HookScene }> = ({ scene }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const zoom = interpolate(frame, [0, durationInFrames], [1.04, 1.14]);
+  const fade = interpolate(frame, [0, 12], [0, 1], clamp);
+  return (
+    <>
+      <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1300, overflow: "hidden", opacity: fade }}>
+        <Img src={staticFile(scene.image!)} style={{ width: 1080, height: 1080, objectFit: "cover", transform: `scale(${zoom}) translateY(110px)` }} />
+        <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${colors.bg} 0%, rgba(14,15,11,0.15) 22%, rgba(14,15,11,0.35) 60%, ${colors.bg} 100%)` }} />
+      </div>
+      <div style={{ position: "absolute", left: 84, right: 84, top: 1060, display: "flex", flexDirection: "column", gap: 28 }}>
+        <Mono size={34} color={colors.accent} style={{ letterSpacing: 4, opacity: fade }}>{scene.kicker.toUpperCase()}</Mono>
+        <Headline text={scene.headline} size={104} delay={8} maxLines={3} />
+      </div>
+      <Mono size={22} color={colors.muted} style={{ position: "absolute", right: 84, top: 1010, opacity: fade * 0.8 }}>ILLUSTRATION</Mono>
+    </>
+  );
+};
+
+/** The country draws itself, the camera flies to the city, a heat/rain glow pulses there. */
+export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const m = scene.map;
+  const draw = ease(interpolate(frame, [4, 34], [0, 1], clamp));
+  const fill = interpolate(frame, [24, 40], [0, 1], clamp);
+  const fly = ease(interpolate(frame, [34, 78], [0, 1], clamp));
+  const zoom = 1 + 1.4 * fly;
+  const [cx, cy] = m.city;
+  const tx = (m.width / 2 - cx) * fly;
+  const ty = (m.height / 2 - cy) * fly;
+  const pin = spring({ frame: frame - 40, fps, config: { damping: 10 } });
+  const pulse = (frame % 30) / 30;
+  const label = interpolate(frame, [64, 78], [0, 1], clamp);
+  return (
+    <Content>
+      <Headline text={scene.headline} size={84} />
+      <div style={{ position: "relative", width: 912, height: 860, overflow: "hidden", borderRadius: 24, background: colors.panel }}>
+        <svg width={912} height={860} viewBox={`0 0 ${m.width} ${m.height}`} preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <radialGradient id="glow">
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <g transform={`translate(${m.width / 2} ${m.height / 2}) scale(${zoom}) translate(${-m.width / 2 + tx} ${-m.height / 2 + ty})`}>
+            {m.neighbours.map((d, i) => (
+              <path key={i} d={d} fill={colors.faint} opacity={0.5 * fill} stroke={colors.faint} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ))}
+            <path d={m.country} fill={colors.faint} fillOpacity={fill * 1.6} stroke={colors.ink} strokeWidth={2.2}
+              vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+            <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6)} />
+            <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse)} />
+            <circle cx={cx} cy={cy} r={9 / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
+          </g>
+        </svg>
+        <div style={{ position: "absolute", left: 28, bottom: 28, opacity: label, transform: `translateY(${(1 - label) * 20}px)`,
+          background: "rgba(14,15,11,0.85)", border: `2px solid var(--accent)`, borderRadius: 16, padding: "16px 22px" }}>
+          <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 44, color: colors.ink }}>{scene.cityLabel}</div>
+          <Mono size={24}>{scene.coordLabel}</Mono>
+        </div>
+      </div>
+      {scene.note ? <Mono size={28} color={colors.ink}>{scene.note}</Mono> : null}
+    </Content>
+  );
+};
+
+/** Cards that flip in one after another, like match or weather cards. */
+export const Cards: React.FC<{ scene: CardsScene }> = ({ scene }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <Content>
+      <Headline text={scene.headline} size={84} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, perspective: 1600 }}>
+        {scene.cards.map((card, i) => {
+          const flip = spring({ frame: frame - 12 - i * 9, fps, config: { damping: 14, mass: 0.8 } });
+          const count = ease(interpolate(frame, [16 + i * 9, 46 + i * 9], [0, 1], clamp));
+          return (
+            <div key={i} style={{
+              transform: `rotateY(${(1 - flip) * 90}deg)`, opacity: flip > 0.05 ? 1 : 0,
+              background: colors.panel, borderRadius: 24, padding: "26px 26px 30px",
+              border: card.highlight ? `3px solid var(--accent)` : `2px solid ${colors.faint}`,
+              display: "flex", flexDirection: "column", gap: 14,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <Mono size={30} color={colors.ink}>{card.title}</Mono>
+                <Icon name={card.icon} size={56} color={card.highlight ? "var(--accent)" : colors.muted} />
+              </div>
+              <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 104, lineHeight: 1, color: card.highlight ? "var(--accent)" : colors.ink }}>
+                {counterText({ value: card.value, label: "" }, count)}
+              </div>
+              <Mono size={26}>{card.unit}</Mono>
+            </div>
+          );
+        })}
+      </div>
+      {scene.note ? <Mono size={28} color={colors.ink}>{scene.note}</Mono> : null}
+    </Content>
+  );
+};

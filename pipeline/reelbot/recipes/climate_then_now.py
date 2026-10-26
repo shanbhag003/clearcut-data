@@ -19,6 +19,7 @@ from statistics import mean
 from typing import Any
 
 from ..stats import format_p
+from .. import visuals
 from . import RecipeResult, openmeteo, recipe
 
 METRICS = {
@@ -142,8 +143,26 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         verdict_line = "Verdict: inconclusive. The years vary too much to call it a real change."
 
     hook = params.get("hook") or f"Is {city} *hotter* than {now_years[0] - then_years[0]} years ago?"
+
+    # The years with the most qualifying days, as flip-in cards.
+    top = sorted(per_year, key=lambda y: per_year[y] * (1 if cmp == "ge" else -1), reverse=True)[:4]
+    recent = sum(y in now_years for y in top)
+    icon = {"hot_days": "sun", "warm_nights": "thermometer", "cold_days": "snow", "snow_days": "snow"}[metric]
+    cards = {
+        "type": "cards",
+        "headline": f"The years with the most *{plural}*",
+        "cards": [{"title": str(y), "value": per_year[y], "unit": plural.upper(), "icon": icon, "highlight": y in now_years}
+                  for y in top],
+        "note": f"HIGHLIGHTED = IN {now_years[0]}–{now_years[-1]}",
+        "narration": f"The years with the most {plural}: {', '.join(map(str, top[:-1]))} and {top[-1]}."
+                     + (f" All {len(top)} are from the last 10 years." if recent == len(top)
+                        else f" {recent} of the {len(top)} are from the last 10 years." if recent else ""),
+    }
+    city_map = visuals.map_scene(city, country, place["latitude"], place["longitude"],
+                                 f"We looked at the weather grid square over {city}, about 25 kilometres across.")
     scenes: list[dict[str, Any]] = [
         {"type": "hook", "kicker": params.get("kicker", "The claim"), "headline": hook, "narration": hook.replace("*", "")},
+        *([city_map] if city_map else []),
         {
             "type": "counters",
             "headline": f"We checked *{len(rows):,} days* of {city} weather.",
@@ -167,6 +186,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             "note": f"AVERAGE DAYS PER YEAR · {threshold:g}{unit if metric != 'snow_days' else ' CM'} OR {'MORE' if cmp == 'ge' else 'LESS'}",
             "narration": f"From {then_label}, {city} averaged {avg_then:.0f} {plural} a year. From {now_years[0]} to {now_years[-1]}, {avg_now:.0f}.",
         },
+        cards,
         {
             "type": "stripes",
             "headline": f"Every week *since {then_start}*",
@@ -216,6 +236,8 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         "Years of data": f"{end_year - then_start + 1} ({then_start}–{end_year})",
         "Gap between the two periods": f"{now_years[0] - then_years[0]} years",
         "Stripes chart": f"one row per year {then_start}–{end_year}, one square per week; brighter = more {plural} that week",
+        f"Years with the most {plural}": ", ".join(f"{y} ({per_year[y]})" for y in top),
+        "Map": f"{city} marked on {country}; one ~25 km weather grid square over the city",
         "Why this confidence": {
             "HIGH": "the rise is far bigger than normal year-to-year swings",
             "MEDIUM": "the rise is clear, but individual years swing a lot",
@@ -240,6 +262,9 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
     return RecipeResult(
         raw=raw,
         theme="ice" if metric in ("cold_days", "snow_days") else "heat",
+        illustration=(f"{city} city skyline under a scorching sun, heat shimmer rising off the streets, people "
+                      f"shading their eyes" if metric in ("hot_days", "warm_nights")
+                      else f"{city} city skyline on a freezing winter day, frost and snow"),
         scenes=scenes,
         facts=facts,
         sources=["Open-Meteo historical weather (ERA5), open-meteo.com"],

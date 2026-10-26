@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, telegram
+from . import config, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
@@ -53,7 +53,8 @@ def _label(state: dict[str, Any], result: RecipeResult, draft: dict[str, Any] | 
 
 def _voice(draft_id: str, scenes: list[dict[str, Any]]) -> None:
     run_dir = config.RUNS_DIR / draft_id
-    shutil.rmtree(run_dir, ignore_errors=True)
+    for old in run_dir.glob("scene-*.wav"):  # keep the illustration; replace only the voice
+        old.unlink()
     for i, scene in enumerate(scenes):
         frames = speak(scene["narration"], run_dir / f"scene-{i}.wav")
         scene["audio"] = f"runs/{draft_id}/scene-{i}.wav"
@@ -137,9 +138,18 @@ def produce(
     label = _label(state, result, previous)
     out_dir = config.OUT_DIR / draft_id
     shutil.rmtree(out_dir, ignore_errors=True)
+    if not previous:  # a fresh draft gets a fresh illustration; revisions keep theirs
+        shutil.rmtree(config.RUNS_DIR / draft_id, ignore_errors=True)
     _voice(draft_id, scenes)
     _pick_variants(draft_id, scenes)
-    storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "scenes": scenes}
+    visuals.ensure_sfx()
+    hero = config.RUNS_DIR / draft_id / "hero.jpg"
+    if result.illustration and (hero.exists() or visuals.illustrate(result.illustration, hero)):
+        for s in scenes:
+            if s["type"] == "hook":
+                s["image"] = f"runs/{draft_id}/hero.jpg"
+        result.sources.append("Opening illustration: AI-generated (Cloudflare Workers AI)")
+    storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)
