@@ -90,10 +90,12 @@ def _draw_illustration(result: RecipeResult, hero: Path, log: list[str], feedbac
     """Draw, check, redraw: up to ART_ATTEMPTS images. Without a passing one, the video has no illustration."""
     for attempt in range(1, ART_ATTEMPTS + 1):
         subject = visuals.illustration_subject(result.place, result.illustration, feedback)
-        if not visuals.illustrate(subject, hero):
+        # Phoenix draws landmarks far more faithfully but its free allowance is small: two tries, then Flux.
+        model = "phoenix" if attempt <= 2 else "flux"
+        if not visuals.illustrate(subject, hero, model) and not (model == "phoenix" and visuals.illustrate(subject, hero, "flux")):
             return
         ok, problem = review_illustration(hero, result.place, subject, result.illustration)
-        log.append(f"illustration {attempt}: {'passed' if ok else 'rejected: ' + problem} ({subject})")
+        log.append(f"illustration {attempt} ({model}): {'passed' if ok else 'rejected: ' + problem} ({subject})")
         if ok:
             return
         feedback = problem

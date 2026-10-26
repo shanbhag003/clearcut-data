@@ -184,7 +184,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             "decimals": 1,  # same precision as the narration (39.4, 75.5)
             "bars": bars,
             "note": f"AVERAGE DAYS PER YEAR · {threshold:g}{unit if metric != 'snow_days' else ' CM'} OR {'MORE' if cmp == 'ge' else 'LESS'}",
-            "narration": f"From {then_label}, {city} averaged {avg_then:.0f} {plural} a year. From {now_years[0]} to {now_years[-1]}, {avg_now:.0f}.",
+            "narration": f"From {then_label}, {city} averaged {avg_then:.1f} {plural} a year. From {now_years[0]} to {now_years[-1]}, {avg_now:.1f}.",
         },
         cards,
         {

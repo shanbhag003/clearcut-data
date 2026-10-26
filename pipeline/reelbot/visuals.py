@@ -196,8 +196,9 @@ def illustration_subject(place: str, mood: str, feedback: str = "") -> str:
         return mood
 
 
-def illustrate(subject: str, dest: Path) -> Path | None:
-    """One AI illustration via our Worker. Returns None (and the video simply goes without) on any failure."""
+def illustrate(subject: str, dest: Path, model: str = "phoenix") -> Path | None:
+    """One AI illustration via our Worker: "phoenix" (Leonardo, follows prompts closely, ~4 free a day) or
+    "flux" (Flux Schnell, many free a day). Returns None (the video goes without) on any failure."""
     secret = config.env("TELEGRAM_WEBHOOK_SECRET")
     if not secret:
         return None
@@ -205,7 +206,7 @@ def illustrate(subject: str, dest: Path) -> Path | None:
         r = requests.post(
             f"{config.env('WORKER_URL', 'https://clearcut-bot.kshanbhag231.workers.dev')}/illustrate",
             headers={"X-Clearcut-Secret": secret},
-            json={"prompt": f"{subject}, {ILLUSTRATION_STYLE}"},
+            json={"prompt": f"{subject}, {ILLUSTRATION_STYLE}", "model": model},
             timeout=120,
         )
         r.raise_for_status()

@@ -87,7 +87,7 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   // city is drawn from 1:10m data, so it stays detailed this close in).
   const display = Math.min(912 / m.width, 860 / m.height);
   const square = 25 * (m.kmPx ?? 0.3);
-  const target = Math.min(18, Math.max(2.4, 110 / (square * display)));
+  const target = Math.min(26, Math.max(2.4, 150 / (square * display)));
   const zoom = Math.pow(target, fly);
   const boxIn = interpolate(frame, [76, 92], [0, 1], clamp);
   const [cx, cy] = m.city;

@@ -26,8 +26,16 @@ export default {
 // webhook, sent by our own render job; returns {"image": "<base64 jpeg>"}.
 async function illustrate(request, env) {
   if (request.headers.get("X-Clearcut-Secret") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
-  const { prompt, steps = 6 } = await request.json();
+  const { prompt, steps = 6, model = "flux" } = await request.json();
   try {
+    if (model === "phoenix") {
+      // Leonardo Phoenix follows prompts (specific landmarks) more closely; it returns raw image bytes.
+      const bytes = await env.AI.run("@cf/leonardo/phoenix-1.0", { prompt, width: 1024, height: 1024, num_steps: 25, guidance: 4 });
+      const buf = new Uint8Array(await new Response(bytes).arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return Response.json({ image: btoa(bin) });
+    }
     const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps });
     return Response.json(result);
   } catch (e) {
