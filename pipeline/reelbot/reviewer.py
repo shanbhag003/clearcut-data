@@ -135,12 +135,14 @@ def review_text(
 ART_PROMPT = """Open {file} in the current folder with the Read tool. It is the opening illustration of a short
 video about {place}. The intended scene: {subject}
 
-Check three things, strictly:
-1. Place: does it plausibly show {place}? A recognisable landmark of a different city or country fails.
-2. Mood: does it show the intended mood ({mood})? A scene that has lost it (e.g. no sun or heat for a heat video) fails.
-3. Text: any readable or pseudo-readable lettering, numbers, signs or logos anywhere fails.
+Hard fails (only these two):
+1. Wrong place: a recognisable landmark of a different city or country.
+2. Lettering: readable or clearly letter-like text, numbers or logos (a plain shape or texture is fine).
 
-Return JSON: {{"pass": true|false, "problem": "one sentence naming what failed, or empty"}}"""
+Also say in one line whether the mood ({mood}) comes across, but that alone never fails the image:
+small details (exactly what people are doing, how strong the haze is) don't matter.
+
+Return JSON: {{"pass": true|false, "problem": "the hard fail in one sentence, or empty", "mood": "one line"}}"""
 
 
 def review_illustration(image: Path, place: str, subject: str, mood: str) -> tuple[bool, str]:

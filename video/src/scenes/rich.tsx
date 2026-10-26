@@ -80,10 +80,10 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const draw = ease(interpolate(frame, [4, 34], [0, 1], clamp));
   const fill = interpolate(frame, [24, 40], [0, 1], clamp);
   const fly = ease(interpolate(frame, [34, 82], [0, 1], clamp));
-  // Zoom so the 25 km square ends up ~45px on screen (2.4x-5x keeps the coastline readable).
+  // Zoom so the true-scale 25 km square ends up ~60px on screen (2.4x-7x).
   const display = Math.min(912 / m.width, 860 / m.height);
   const square = 25 * (m.kmPx ?? 0.3);
-  const target = Math.min(5, Math.max(2.4, 45 / (square * display)));
+  const target = Math.min(7, Math.max(2.4, 60 / (square * display)));
   const zoom = 1 + (target - 1) * fly;
   const boxIn = interpolate(frame, [76, 92], [0, 1], clamp);
   const [cx, cy] = m.city;
@@ -109,11 +109,11 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
             ))}
             <path d={m.country} fill="rgba(243,238,227,0.2)" fillOpacity={fill} stroke={colors.ink} strokeWidth={2.4}
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
-            <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6)} />
-            <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse)} />
-            <circle cx={cx} cy={cy} r={14 / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={4 / zoom} />
-            <rect x={cx - square / 2} y={cy - square / 2} width={square} height={square} fill="none" stroke="var(--accent)"
-              strokeWidth={3} vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - boxIn} />
+            <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6) * (1 - 0.8 * boxIn)} />
+            <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse) * (1 - boxIn)} />
+            <rect x={cx - square / 2} y={cy - square / 2} width={square} height={square} fill="var(--accent)" fillOpacity={0.18 * boxIn}
+              stroke="var(--accent)" strokeWidth={5} vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - boxIn} />
+            <circle cx={cx} cy={cy} r={(14 - 9 * boxIn) / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
           </g>
         </svg>
         <div style={{ position: "absolute", right: 32, top: 28, opacity: interpolate(frame, [20, 32, 46, 56], [0, 1, 1, 0], clamp) }}>

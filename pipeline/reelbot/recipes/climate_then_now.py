@@ -170,7 +170,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
                 {"value": end_year - then_start + 1, "label": "YEARS OF DATA"},
                 {"value": len(rows), "label": "DAYS ANALYSED"},
                 {"value": threshold, "decimals": 0 if threshold == int(threshold) else 1, "suffix": unit if metric != "snow_days" else " cm",
-                 "label": f"{plural.upper()} LINE"},
+                 "label": f"{singular.upper()} = {'THIS OR HOTTER' if cmp == 'ge' else 'THIS OR COLDER'}"},
             ],
             "narration": (f"We pulled every day of {city} temperatures since {then_start}. "
                           + (f"A {singular} here means {'warmer' if cmp == 'ge' else 'colder'} than 9 in 10 {noun} "
@@ -237,6 +237,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
         "Gap between the two periods": f"{now_years[0] - then_years[0]} years",
         "Stripes chart": f"one row per year {then_start}–{end_year}, one square per week; brighter = more {plural} that week",
         f"Years with the most {plural}": ", ".join(f"{y} ({per_year[y]})" for y in top),
+        f"Of those {len(top)} years, how many are in {now_years[0]}–{now_years[-1]}": f"{recent} of {len(top)}",
         "Map": f"{city} marked on {country}; one ~25 km weather grid square over the city",
         "Why this confidence": {
             "HIGH": "the rise is far bigger than normal year-to-year swings",

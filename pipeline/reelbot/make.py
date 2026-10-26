@@ -83,7 +83,7 @@ def _pick_variants(draft_id: str, scenes: list[dict[str, Any]]) -> None:
             scene["variant"] = h % VARIANTS[scene["type"]]
 
 
-ART_ATTEMPTS = 3
+ART_ATTEMPTS = 4
 
 
 def _draw_illustration(result: RecipeResult, hero: Path, log: list[str], feedback: str = "") -> None:

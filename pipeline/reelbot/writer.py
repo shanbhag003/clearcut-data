@@ -153,7 +153,8 @@ def write(
 
     opening = str(out.get("opening", "")).strip()
     extra = _numbers(opening) - allowed
-    result_numbers = _numbers(" ".join(result.key_numbers)) - _numbers(package.opening)
+    years = {n for n in _numbers(" ".join(result.key_numbers)) if n.isdigit() and 1100 <= int(n) <= 2099}
+    result_numbers = _numbers(" ".join(result.key_numbers)) - _numbers(package.opening) - years
     spoils = bool(_numbers(opening) & result_numbers)
     if opening and not extra and not spoils and len(opening) <= 140 and "#" not in opening:
         package = Package(opening=opening, hashtags=package.hashtags)
