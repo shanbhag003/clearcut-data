@@ -27,13 +27,14 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
-      <svg width={width} height={gridH + 8} style={{ marginTop: 12 }}>
+      <svg width={width} height={gridH + 36} style={{ marginTop: 12 }}>
+        <g transform="translate(0 18)">
         <defs>
           <clipPath id="stripes-clip"><rect x={labelW} y={0} width={gridW} height={gridH} /></clipPath>
         </defs>
         {labelRows.map((r) => (
           <text key={r} x={labelW - 16} y={r * cellH + cellH / 2} textAnchor="end" dominantBaseline="middle"
-            fill={colors.ink} fontFamily={fonts.mono} fontSize={28} opacity={Math.min(1, Math.max(0, shown - r))}>
+            fill={colors.ink} fontFamily={fonts.mono} fontWeight={700} fontSize={28} opacity={Math.min(1, Math.max(0, shown - r))}>
             {rows[r].label}
           </text>
         ))}
@@ -51,6 +52,7 @@ export const Stripes: React.FC<{ scene: StripesScene }> = ({ scene }) => {
               );
             })}
           </g>
+        </g>
         </g>
       </svg>
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>

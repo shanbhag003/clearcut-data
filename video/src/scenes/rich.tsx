@@ -80,10 +80,10 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const draw = ease(interpolate(frame, [4, 34], [0, 1], clamp));
   const fill = interpolate(frame, [24, 40], [0, 1], clamp);
   const fly = ease(interpolate(frame, [34, 82], [0, 1], clamp));
-  // Zoom so the 25 km square ends up ~70px on screen (between 2.4x and 9x).
+  // Zoom so the 25 km square ends up ~45px on screen (2.4x-5x keeps the coastline readable).
   const display = Math.min(912 / m.width, 860 / m.height);
   const square = 25 * (m.kmPx ?? 0.3);
-  const target = Math.min(9, Math.max(2.4, 70 / (square * display)));
+  const target = Math.min(5, Math.max(2.4, 45 / (square * display)));
   const zoom = 1 + (target - 1) * fly;
   const boxIn = interpolate(frame, [76, 92], [0, 1], clamp);
   const [cx, cy] = m.city;
@@ -111,11 +111,14 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
             <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6)} />
             <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse)} />
-            <circle cx={cx} cy={cy} r={9 / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
+            <circle cx={cx} cy={cy} r={14 / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={4 / zoom} />
             <rect x={cx - square / 2} y={cy - square / 2} width={square} height={square} fill="none" stroke="var(--accent)"
               strokeWidth={3} vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - boxIn} />
           </g>
         </svg>
+        <div style={{ position: "absolute", right: 32, top: 28, opacity: interpolate(frame, [20, 32, 46, 56], [0, 1, 1, 0], clamp) }}>
+          <Mono size={34} color={colors.ink} style={{ letterSpacing: 6 }}>{m.countryName.toUpperCase()}</Mono>
+        </div>
         <div style={{ position: "absolute", left: 28, bottom: 28, opacity: label, transform: `translateY(${(1 - label) * 20}px)`,
           background: "rgba(14,15,11,0.85)", border: `2px solid var(--accent)`, borderRadius: 16, padding: "16px 22px" }}>
           <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 44, color: colors.ink }}>{scene.cityLabel}</div>

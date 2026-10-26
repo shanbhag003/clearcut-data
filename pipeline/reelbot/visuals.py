@@ -153,6 +153,9 @@ Rules:
 - Describe them by their look (shape, material, setting), not by names an image model could confuse with a
   different landmark (for Mumbai, describe "a basalt triumphal archway on the waterfront", never names with "Taj").
 - Nothing from other cities. No text, signs, letters or numbers.
+- Leave out things image models cover in lettering: vehicles (taxis, buses, boats), shops, billboards,
+  street signs, flags. Build the scene from architecture, skyline, sea, sky, light and people in silhouette.
+- Make the mood unmistakable in the sky and light (e.g. a huge blazing sun and heat haze for heat).
 - One sentence, at most 45 words.
 {feedback}
 Return JSON: {{"subject": "..."}}"""
