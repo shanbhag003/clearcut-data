@@ -48,7 +48,7 @@ export type VerdictScene = SceneBase & {
   sample: string;
   source: string;
 };
-export type CtaScene = SceneBase & { type: "cta"; headline: string; subline: string };
+export type CtaScene = SceneBase & { type: "cta"; headline: string; subline: string; /** e.g. "FOLLOW @CLEARCUT.DATA" */ follow?: string };
 /** One row per year, one cell per week; each cell 0..1 = share of qualifying days that week. */
 export type StripesScene = SceneBase & {
   type: "stripes";

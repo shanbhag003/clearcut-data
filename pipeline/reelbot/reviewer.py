@@ -33,6 +33,7 @@ SUGGESTION (worth improving, but not wrong):
    shown in FULL CAPTION below: never ask for those details in the opening, and never ask for numbers there.
 6. Hashtags are generic (#viral, #fyp), irrelevant, or not 3-5.
 
+Scene 0 (the opening question) is fixed by the channel owner: never raise issues about its wording.
 List at most 5 issues, most important first. Do not raise an issue that is only a matter of taste.
 Any number in a suggested fix must appear in the fact sheet exactly. Never compute new ones (no "45 years"
 if the fact sheet says 46): the writer's text is rejected by code if it contains a number not in the data.

@@ -13,9 +13,10 @@ export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => 
     <AbsoluteFill style={themeStyle(theme)}>
       <Background />
       {image ? (
-        <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1250, overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1250, overflow: "hidden",
+          WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 14%, black 48%, transparent 80%)", maskImage: "linear-gradient(180deg, transparent 0%, black 14%, black 48%, transparent 80%)" }}>
           <Img src={staticFile(image)} style={{ width: 1080, height: 1080, objectFit: "cover", transform: "scale(1.12) translateY(90px)" }} />
-          <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${colors.bg} 0%, rgba(14,15,11,0.1) 25%, rgba(14,15,11,0.45) 62%, ${colors.bg} 100%)` }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(14,15,11,0) 40%, rgba(14,15,11,0.55) 75%)" }} />
         </div>
       ) : null}
       <div
@@ -37,7 +38,7 @@ export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => 
           <span style={{ color: colors.ink }}>{brand}</span>
         </div>
       </div>
-      <Content justify="center">
+      <Content justify={image ? "flex-end" : "center"}>
         <Mono size={34} color={colors.accent} style={{ letterSpacing: 4 }}>
           {label} · THE CLAIM
         </Mono>

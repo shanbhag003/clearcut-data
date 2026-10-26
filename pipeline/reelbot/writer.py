@@ -66,7 +66,7 @@ claims with real data and explain complex things simply. Tone: curious, punchy, 
 
 You receive a draft generated from the data. Improve it:
 - "narration": one voiceover line per scene (max 25 words each). It must flow as one story.
-  The first scene stays a question. Write "percent", not "%". Use digits, not number words.
+  The first scene (the question) is locked: return it unchanged. Write "percent", not "%". Use digits, not number words.
 - "headline": the on-screen text per scene (max 55 characters). Keep exactly one *accent phrase*
   wrapped in asterisks if the original had one. Keep the verdict scene's meaning identical.
 - "opening": the first line of the caption (max 120 characters). It is what people search for and what
@@ -134,6 +134,9 @@ def write(
     revised = []
     for i, (scene, new) in enumerate(zip(scenes, new_scenes)):
         scene = dict(scene)
+        if scene["type"] == "hook":  # the opening question is the topic's own wording: locked
+            revised.append(scene)
+            continue
         line = str(new.get("narration", "")).strip()
         extra = _numbers(line) - allowed
         if line and not extra and len(line.split()) <= 40:

@@ -66,7 +66,8 @@ export const Headline: React.FC<{
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const size = fitSize(text, requested, maxLines);
-  const parts = text.split("*");
+  // Punctuation right after an *accent* belongs to it ("*clear*:" -> "*clear:*"), so no stray gap.
+  const parts = text.replace(/\*([.,:;!?])/g, "$1*").split("*");
   let wordIndex = 0;
   return (
     <div

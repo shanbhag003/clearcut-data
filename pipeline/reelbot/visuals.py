@@ -21,7 +21,9 @@ import soundfile as sf
 
 from . import config
 
-NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson"
+# 1:10m outlines: detailed enough for the zoomed-in coastline around the city.
+NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
+DETAIL_KM = 150  # full detail within this distance of the city; simplified further out
 MAP_W, MAP_H = 912, 860
 ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, subtle grain texture, dark charcoal "
                       "background, limited palette, cinematic composition, clearly an illustration not a photo, "
@@ -31,7 +33,7 @@ ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, s
 
 
 def _countries() -> list[dict[str, Any]]:
-    path = config.MODELS_DIR / "maps" / "ne_50m_admin_0_countries.geojson"
+    path = config.MODELS_DIR / "maps" / "ne_10m_admin_0_countries.geojson"
     if not path.exists() or path.stat().st_size == 0:
         path.parent.mkdir(parents=True, exist_ok=True)
         r = requests.get(NATURAL_EARTH, timeout=120)
@@ -76,6 +78,20 @@ def _simplify(points: list[tuple[float, float]], tol: float) -> list[tuple[float
     return [p for p, k in zip(points, keep) if k]
 
 
+def _simplify_near(points: list[tuple[float, float]], centre: tuple[float, float], radius: float) -> list[tuple[float, float]]:
+    """Fine detail near `centre` (where the camera zooms in), coarse elsewhere."""
+    near = [math.hypot(x - centre[0], y - centre[1]) <= radius for x, y in points]
+    out: list[tuple[float, float]] = []
+    start = 0
+    for i in range(1, len(points) + 1):
+        if i == len(points) or near[i] != near[start]:
+            run = points[max(0, start - 1):i + 1]  # overlap one point so runs join up
+            simplified = _simplify(run, 0.08 if near[start] else 0.9)
+            out.extend(simplified if not out else simplified[1:])
+            start = i
+    return out
+
+
 def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
     """SVG paths for `country` (bright) and its neighbours in view (faint), plus the city's position."""
     features = _countries()
@@ -103,10 +119,13 @@ def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
     def project(p: list[float]) -> tuple[float, float]:
         return ((p[0] - lon0) * kx * scale, (lat1 - p[1]) * scale)
 
+    centre = project([lon, lat])
+    detail_radius = DETAIL_KM * scale / 111.32
+
     def to_path(feature: dict[str, Any]) -> str:
         parts = []
         for ring in _rings(feature["geometry"]):
-            pts = _simplify([project(p) for p in ring], 0.9)
+            pts = _simplify_near([project(p) for p in ring], centre, detail_radius)
             if len(pts) >= 3 and any(-50 <= x <= width + 50 and -50 <= y <= height + 50 for x, y in pts):
                 parts.append("M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z")
         return "".join(parts)

@@ -58,15 +58,17 @@ export const IllustratedHook: React.FC<{ scene: HookScene }> = ({ scene }) => {
   const fade = interpolate(frame, [0, 12], [0, 1], clamp);
   return (
     <>
-      <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1300, overflow: "hidden", opacity: fade }}>
+      {/* The art fades out to transparent (a mask), so the background grid shows through: no box edge. */}
+      <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1300, overflow: "hidden", opacity: fade,
+        WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 14%, black 48%, transparent 80%)", maskImage: "linear-gradient(180deg, transparent 0%, black 14%, black 48%, transparent 80%)" }}>
         <Img src={staticFile(scene.image!)} style={{ width: 1080, height: 1080, objectFit: "cover", transform: `scale(${zoom}) translateY(110px)` }} />
-        <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${colors.bg} 0%, rgba(14,15,11,0.15) 22%, rgba(14,15,11,0.35) 60%, ${colors.bg} 100%)` }} />
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(14,15,11,0) 40%, rgba(14,15,11,0.55) 75%)" }} />
       </div>
-      <div style={{ position: "absolute", left: 84, right: 84, top: 960, display: "flex", flexDirection: "column", gap: 24 }}>
+      <div style={{ position: "absolute", left: 84, right: 84, top: 1000, display: "flex", flexDirection: "column", gap: 24 }}>
         <Mono size={34} color={colors.accent} style={{ letterSpacing: 4, opacity: fade }}>{scene.kicker.toUpperCase()}</Mono>
         <Headline text={scene.headline} size={100} delay={8} maxLines={3} />
       </div>
-      <Mono size={26} color={colors.ink} style={{ position: "absolute", right: 84, top: 890, opacity: fade,
+      <Mono size={26} color={colors.ink} style={{ position: "absolute", right: 84, top: 230, opacity: fade,
         background: "rgba(14,15,11,0.8)", padding: "6px 12px", borderRadius: 8, letterSpacing: 2 }}>ILLUSTRATION</Mono>
     </>
   );
@@ -79,16 +81,20 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const m = scene.map;
   const draw = ease(interpolate(frame, [4, 34], [0, 1], clamp));
   const fill = interpolate(frame, [24, 40], [0, 1], clamp);
-  const fly = ease(interpolate(frame, [34, 82], [0, 1], clamp));
-  // Zoom so the true-scale 25 km square ends up ~60px on screen (2.4x-7x).
+  // Exponential-feeling zoom: fast out of the country view, gentle as it settles on the city.
+  const fly = ease(interpolate(frame, [34, 88], [0, 1], clamp));
+  // Zoom so the true-scale 25 km square ends up ~110px on screen (2.4x-18x; the coastline near the
+  // city is drawn from 1:10m data, so it stays detailed this close in).
   const display = Math.min(912 / m.width, 860 / m.height);
   const square = 25 * (m.kmPx ?? 0.3);
-  const target = Math.min(7, Math.max(2.4, 60 / (square * display)));
-  const zoom = 1 + (target - 1) * fly;
+  const target = Math.min(18, Math.max(2.4, 110 / (square * display)));
+  const zoom = Math.pow(target, fly);
   const boxIn = interpolate(frame, [76, 92], [0, 1], clamp);
   const [cx, cy] = m.city;
-  const tx = (m.width / 2 - cx) * fly;
-  const ty = (m.height / 2 - cy) * fly;
+  // Keep the camera locked on the city as it zooms: its on-screen offset from the centre shrinks
+  // smoothly to zero (with an exponential zoom, a plain linear pan would fling it to the edge).
+  const viewX = cx - (cx - m.width / 2) * (1 - fly) / zoom;
+  const viewY = cy - (cy - m.height / 2) * (1 - fly) / zoom;
   const pin = spring({ frame: frame - 40, fps, config: { damping: 10 } });
   const pulse = (frame % 30) / 30;
   const label = interpolate(frame, [64, 78], [0, 1], clamp);
@@ -103,7 +109,7 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
               <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <g transform={`translate(${m.width / 2} ${m.height / 2}) scale(${zoom}) translate(${-m.width / 2 + tx} ${-m.height / 2 + ty})`}>
+          <g transform={`translate(${m.width / 2} ${m.height / 2}) scale(${zoom}) translate(${-viewX} ${-viewY})`}>
             {m.neighbours.map((d, i) => (
               <path key={i} d={d} fill="rgba(243,238,227,0.07)" opacity={fill} stroke={colors.muted} strokeOpacity={0.35} strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
@@ -111,8 +117,9 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
             <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6) * (1 - 0.8 * boxIn)} />
             <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse) * (1 - boxIn)} />
-            <rect x={cx - square / 2} y={cy - square / 2} width={square} height={square} fill="var(--accent)" fillOpacity={0.18 * boxIn}
-              stroke="var(--accent)" strokeWidth={5} vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - boxIn} />
+            <rect x={cx - (square * (0.6 + 0.4 * boxIn)) / 2} y={cy - (square * (0.6 + 0.4 * boxIn)) / 2}
+              width={square * (0.6 + 0.4 * boxIn)} height={square * (0.6 + 0.4 * boxIn)} fill="var(--accent)" fillOpacity={0.2 * boxIn}
+              stroke="var(--accent)" strokeOpacity={boxIn} strokeWidth={4} vectorEffect="non-scaling-stroke" />
             <circle cx={cx} cy={cy} r={(14 - 9 * boxIn) / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
           </g>
         </svg>

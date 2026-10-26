@@ -154,9 +154,12 @@ const Stat: React.FC<{ scene: StatScene }> = ({ scene }) => {
           letterSpacing: -8,
           color: colors.accent,
           opacity: Math.min(1, p * 4),
+          whiteSpace: "nowrap",
         }}
       >
-        {counterText(scene.stat, eased)}
+        {/* The unit rides small next to the number, so "+36 days" never wraps. */}
+        {counterText({ ...scene.stat, suffix: "" }, eased)}
+        {scene.stat.suffix ? <span style={{ fontSize: "0.4em", letterSpacing: -1, marginLeft: 12 }}>{scene.stat.suffix.trim()}</span> : null}
       </div>
       <Mono size={38} color={colors.ink}>{scene.stat.label}</Mono>
     </Content>
@@ -217,12 +220,20 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
 
 const Cta: React.FC<{ scene: CtaScene }> = ({ scene }) => {
   const sub = useEnter(30);
+  const follow = useEnter(48);
   return (
     <Content justify="center">
       <Headline text={scene.headline} size={104} />
       <Mono size={36} color={colors.ink} style={{ opacity: sub }}>
         {scene.subline}
       </Mono>
+      {scene.follow ? (
+        <div style={{ alignSelf: "flex-start", opacity: follow, transform: `translateY(${(1 - follow) * 20}px)`,
+          background: colors.accent, color: colors.bg, borderRadius: 14, padding: "14px 24px",
+          fontFamily: fonts.mono, fontWeight: 700, fontSize: 32, letterSpacing: 2 }}>
+          {scene.follow}
+        </div>
+      ) : null}
     </Content>
   );
 };

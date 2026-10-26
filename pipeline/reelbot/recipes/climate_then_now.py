@@ -181,7 +181,7 @@ def climate_then_now(params: dict[str, Any]) -> RecipeResult:
             "headline": f"{plural.capitalize()} per year, *30 years apart*" if end_year - 9 - then_start == 30
             else f"{plural.capitalize()} per year, *10 years at a time*",
             "unit": "",
-            "decimals": 0,
+            "decimals": 1,  # same precision as the narration (39.4, 75.5)
             "bars": bars,
             "note": f"AVERAGE DAYS PER YEAR · {threshold:g}{unit if metric != 'snow_days' else ' CM'} OR {'MORE' if cmp == 'ge' else 'LESS'}",
             "narration": f"From {then_label}, {city} averaged {avg_then:.0f} {plural} a year. From {now_years[0]} to {now_years[-1]}, {avg_now:.0f}.",

@@ -172,6 +172,8 @@ def produce(
     for s in scenes:
         if s["type"] == "hook" and not s["kicker"].startswith(label):
             s["kicker"] = f"{label} · {s['kicker']}"
+        if s["type"] == "cta":
+            s["follow"] = f"FOLLOW {config.HANDLE.upper()}"
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
 
     # Look at the actual frames before spending minutes on the full render.
