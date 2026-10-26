@@ -134,7 +134,7 @@ def write(
     revised = []
     for i, (scene, new) in enumerate(zip(scenes, new_scenes)):
         scene = dict(scene)
-        if scene["type"] == "hook":  # the opening question is the topic's own wording: locked
+        if scene["type"] in ("hook", "stat"):  # the question is the topic's wording; the stat title must not repeat its number
             revised.append(scene)
             continue
         line = str(new.get("narration", "")).strip()

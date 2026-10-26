@@ -136,14 +136,19 @@ def review_text(
 ART_PROMPT = """Open {file} in the current folder with the Read tool. It is the opening illustration of a short
 video about {place}. The intended scene: {subject}
 
-Hard fails (only these two):
-1. Wrong place: a recognisable landmark of a different city or country.
+Hard fails (only these three):
+1. Wrong place: first name the real landmark the main structure most resembles (look at its distinguishing
+   features, e.g. Delhi's India Gate is a plain flat-topped arch, Mumbai's Gateway of India has ornate domed
+   turrets). Fail if that landmark is not in {place}.
 2. Lettering: readable or clearly letter-like text, numbers or logos (a plain shape or texture is fine).
+3. Composition: the main landmark cut off at the edge or pushed aside, or a single blank/blown-out shape
+   (like a pure white disc) dominating the picture.
 
 Also say in one line whether the mood ({mood}) comes across, but that alone never fails the image:
 small details (exactly what people are doing, how strong the haze is) don't matter.
 
-Return JSON: {{"pass": true|false, "problem": "the hard fail in one sentence, or empty", "mood": "one line"}}"""
+Return JSON: {{"resembles": "the real landmark it most looks like", "pass": true|false,
+"problem": "the hard fail in one sentence, or empty", "mood": "one line"}}"""
 
 
 def review_illustration(image: Path, place: str, subject: str, mood: str) -> tuple[bool, str]:

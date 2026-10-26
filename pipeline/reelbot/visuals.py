@@ -169,12 +169,16 @@ Mood and scene: {mood}
 
 Rules:
 - Show 1-2 landmarks or street scenes that are unmistakably {place} and could not be mistaken for another city.
-- Describe them by their look (shape, material, setting), not by names an image model could confuse with a
-  different landmark (for Mumbai, describe "a basalt triumphal archway on the waterfront", never names with "Taj").
+- Describe them by their look, not by names an image model could confuse with a different landmark (never
+  names with "Taj" for Mumbai). Spell out the features that tell the landmark apart from look-alikes elsewhere,
+  e.g. Mumbai's Gateway of India: "a honey-coloured basalt archway crowned by four ornate turrets with small
+  domes and lattice stonework" (a plain flat-topped arch would read as Delhi's India Gate).
 - Nothing from other cities. No text, signs, letters or numbers.
 - Leave out things image models cover in lettering: vehicles (taxis, buses, boats), shops, billboards,
   street signs, flags. Build the scene from architecture, skyline, sea, sky, light and people in silhouette.
-- Make the mood unmistakable in the sky and light (e.g. a huge blazing sun and heat haze for heat).
+- Make the mood unmistakable in the sky and light (e.g. a blazing golden sun and heat haze for heat).
+- Composition: the main landmark centred and fully in frame, filling the middle; the sun (or sky element)
+  smaller, behind or above it, warm-coloured rather than pure white.
 - One sentence, at most 45 words.
 {feedback}
 Return JSON: {{"subject": "..."}}"""
