@@ -16,6 +16,7 @@ Propose {n} NEW topics that can be tested with exactly one of these recipes (use
 
 {catalog}
 
+Mix data recipes with "sourced_claim" myths (famous "facts" about science, space, the body, history, animals).
 Prefer claims with a strong cultural hook (sayings, stereotypes about cities, things people argue about),
 spread across different countries. Avoid these existing topic ids: {existing}
 

@@ -34,7 +34,11 @@ TOPIC_PROMPT = """A creator suggested a claim for a short data video: "{text}"
 These recipes can test claims with real data:
 {catalog}
 
-If one recipe can genuinely test this claim (not a loose approximation), return:
+Prefer a data recipe (weather, climate) when it genuinely tests the claim. Otherwise use "sourced_claim"
+for anything published facts plus simple maths can settle (sizes, distances, speeds, physics, history with
+numbers), with params {{"claim": "...", "hook": "..."}}. Only opinions, predictions, or claims needing
+private or non-public data cannot be tested.
+If a recipe can test it, return:
 {{"recipe": "<name>", "id": "kebab-case-id", "claim": "the claim as a clean question",
   "params": {{...exactly the recipe's params..., "hook": "short headline with the key phrase in *asterisks*, ending in ?"}}}}
 If none can, return:

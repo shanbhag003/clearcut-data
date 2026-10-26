@@ -59,11 +59,6 @@
     metric: warm_nights
     hook: Are Delhi's *nights* hotter than 30 years ago?
 
-- id: mumbai-monday-rain
-  recipe: weather_days
-  claim: Do Mondays in Mumbai get more rain?
-  params: { city: Mumbai, country: IN, group: monday }
-
 - id: seattle-weekend-rain
   recipe: weather_days
   claim: Does Seattle save its rain for the weekend?
@@ -72,3 +67,8 @@
     country: US
     group: weekend
     hook: Does Seattle *save its rain* for the weekend?
+
+- id: mumbai-monday-rain
+  recipe: weather_days
+  claim: Do Mondays in Mumbai get more rain?
+  params: { city: Mumbai, country: IN, group: monday }

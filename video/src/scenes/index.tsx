@@ -56,10 +56,11 @@ const Counters: React.FC<{ scene: CountersScene }> = ({ scene }) => {
 const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const max = Math.max(...scene.bars.map((b) => b.value)) || 1;
+  const few = scene.bars.length <= 3; // two or three bars: make them big so the chart fills the scene
   return (
     <Content>
       <Headline text={scene.headline} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 26, marginTop: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: few ? 48 : 26, marginTop: few ? 40 : 10 }}>
         {scene.bars.map((bar, i) => {
           const start = 12 + i * 5;
           const p = interpolate(frame, [start, start + 28], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
@@ -67,11 +68,11 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
           const color = bar.highlight ? colors.accent : "rgba(243, 238, 227, 0.36)";
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 24, opacity: Math.min(1, p * 4) }}>
-              <Mono size={30} color={colors.ink} style={{ width: 150, opacity: bar.highlight ? 1 : 0.85 }}>
+              <Mono size={30} color={colors.ink} style={{ width: few ? 230 : 150, opacity: bar.highlight ? 1 : 0.85 }}>
                 {bar.label}
               </Mono>
-              <div style={{ flex: 1, height: 70, display: "flex", alignItems: "center" }}>
-                <div style={{ width: `${(bar.value / max) * 78 * eased}%`, height: "100%", background: color, borderRadius: 8 }} />
+              <div style={{ flex: 1, height: few ? 120 : 70, display: "flex", alignItems: "center" }}>
+                <div style={{ width: `${Math.max((bar.value / max) * 72, 1.5) * eased}%`, height: "100%", background: color, borderRadius: 8 }} />
                 <span
                   style={{
                     marginLeft: 18,

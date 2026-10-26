@@ -132,6 +132,16 @@ class SourcedClaims(unittest.TestCase):
         self.assertFalse(sc.verify_fact({**fact, "value": 7})[0])  # number not in the quote
         self.assertFalse(sc.verify_fact({**fact, "quote": "it is 6 m wide at every point along its length"})[0])  # not on the page
 
+    def test_locked_lines_use_only_on_screen_numbers(self):
+        from reelbot.recipes.sourced_claim import _caveat, _short, _stat_line
+
+        self.assertEqual(_short("EYE'S LIMIT AT ISS", 12), "EYE'S LIMIT")  # whole words, never EYE'S LIMI
+        self.assertEqual(_stat_line("It looks about 20 times narrower.", 19.4, "×"), "It looks 19.4 times narrower.")
+        self.assertEqual(_stat_line("Over 3 days it is 50 times more.", 19.4, "×"), "That's a factor of 19.4.")
+        self.assertEqual(_stat_line("It looks 19.4 times narrower.", 19.4, "×"), "It looks 19.4 times narrower.")
+        self.assertEqual(_caveat("The wall is thousands of kilometres long."), "")  # unsourced extra facts
+        self.assertEqual(_caveat("This is about the naked eye."), "This is about the naked eye.")
+
     def test_recount_catches_a_changed_result(self):
         from reelbot.verify import RecountMismatch, _recount_sourced
 

@@ -33,6 +33,8 @@ SUGGESTION (worth improving, but not wrong):
    shown in FULL CAPTION below: never ask for those details in the opening, and never ask for numbers there.
 6. Hashtags are generic (#viral, #fyp), irrelevant, or not 3-5.
 
+A fact-sheet line called "Caveat" is the researcher's plain-language caveat: narration or Limits that say
+what it says are supported, anything beyond it is not.
 Scene 0 (the opening question) is fixed by the channel owner: never raise issues about its wording.
 List at most 5 issues, most important first. Do not raise an issue that is only a matter of taste.
 Any number in a suggested fix must appear in the fact sheet exactly. Never compute new ones (no "45 years"
@@ -71,6 +73,9 @@ Read tool. Report only real problems a viewer would notice:
 - scene 0 may open with an AI illustration. It must plausibly show {place}. A famous landmark from somewhere
   else (e.g. the Taj Mahal or Agra-style domes in a video about Mumbai) or any readable text in the art is a
   blocker with where = "scene 0 illustration".
+
+The small subtitle line above the bottom area shows only the words being spoken at that moment, so a
+sentence fragment there is expected: never report it.
 
 Mark text that is cut off, overlapping or covered by the interface as "blocker"; readability concerns as "suggestion".
 Return JSON: {{"issues": [{{"severity": "blocker" | "suggestion", "where": "scene N", "problem": "...",

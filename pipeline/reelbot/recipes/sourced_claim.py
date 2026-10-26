@@ -45,10 +45,12 @@ Rules:
 Return JSON only:
 {{"facts": [{{"id": "snake_case", "label": "short label", "value": number, "unit": "m", "url": "https://...", "quote": "exact words"}}],
  "calculations": [{{"id": "snake_case", "label": "short label", "formula": "...", "unit": "..."}}],
- "test": {{"left": "id", "op": "<" | ">", "right": "id", "if_true": "MYTH" | "TRUE", "explain": "one plain sentence"}},
+ "test": {{"left": "id", "op": "<" | ">", "right": "id", "if_true": "MYTH" | "TRUE",
+           "explain": "one plain sentence; any number in it must be the stat value exactly as shown (e.g. 19.4, not about 20)"}},
  "chart": {{"title": "short title", "unit": "m", "items": [{{"label": "SHORT LABEL", "ref": "id"}}]}},
  "stat": {{"ref": "id", "label": "SHORT UPPERCASE LABEL", "suffix": " unit or ×"}},
- "nuance": "one honest caveat sentence (e.g. what is true about the claim)",
+ "nuance": "one honest caveat sentence with NO numbers and NO facts beyond the ones above: say what this test does
+            not cover (e.g. 'This is about the naked eye; zoomed photos are a different question.')",
  "location": {{"country": "ISO-2", "lat": number, "lon": number, "label": "place name"}} or null,
  "mood": "what an opening illustration should show (no text)",
  "theme": "lime" | "heat" | "rain" | "ice" | "money",
@@ -159,6 +161,37 @@ def _fmt(value: float) -> str:
     return f"{value:,.0f}" if abs(value) >= 100 else f"{value:.1f}" if abs(value) >= 1 else f"{value:.2g}"
 
 
+def _short(label: str, limit: int = 18) -> str:
+    """Bar labels: whole words only, never a cut-off word like EYE'S LIMI."""
+    out = ""
+    for word in str(label).split():
+        if len(out) + len(word) + (1 if out else 0) > limit:
+            break
+        out = f"{out} {word}".strip()
+    return out or str(label)[:limit]
+
+
+def _stat_line(explain: str, value: float, suffix: str) -> str:
+    """The stat scene is locked from the writer, so its narration may only use the number on screen."""
+    shown = f"{value:.1f}"
+
+    def exact(m: re.Match) -> str:  # "about 20" for 19.4 becomes "19.4"; any other number rules the sentence out
+        return shown if abs(float(m.group(2)) - value) <= 0.15 * abs(value) else m.group(0)
+
+    explain = re.sub(r"(about |around |roughly |nearly |almost )?(\d+(?:\.\d+)?)", exact, explain or "")
+    if explain and set(re.findall(r"\d+(?:\.\d+)?", explain)) <= {shown, shown.removesuffix(".0")}:
+        return explain
+    return f"That's a factor of {shown}." if "×" in suffix or not suffix.strip() else f"That's {shown}{suffix}."
+
+
+def _caveat(nuance: Any) -> str:
+    """The caveat is wording, not a sourced fact, so it may not carry numbers of its own."""
+    text = str(nuance or "").strip()
+    if not text or re.search(r"\d|\b(thousands?|millions?|hundreds?|dozens?)\b", text, re.I):
+        return ""
+    return text
+
+
 @recipe(
     "sourced_claim",
     "Any claim that published facts plus simple maths can settle (sizes, distances, speeds, physics, history "
@@ -212,8 +245,10 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     hook = params.get("hook") or claim.rstrip(".?") + "?"
     key_facts = list(facts)[:3]
     chart = r.get("chart") or {}
-    bars = [{"label": i["label"][:10], "value": round(values[i["ref"]], 2), "highlight": i["ref"] in (test["left"], test["right"])}
+    bars = [{"label": _short(i["label"]), "value": round(values[i["ref"]], 2), "highlight": i["ref"] in (test["left"], test["right"])}
             for i in chart.get("items", []) if i.get("ref") in values]
+    if bars and not any(b["highlight"] for b in bars):
+        bars[0]["highlight"] = True  # the subject of the claim, so the chart never looks all grey
     stat = r.get("stat") or {}
     stat_ref = stat.get("ref") if stat.get("ref") in values else None
 
@@ -230,7 +265,6 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
         scenes.append({
             "type": "bars", "headline": chart.get("title", "The *comparison*"), "unit": f" {chart.get('unit', '')}".rstrip(),
             "decimals": 0 if max(b["value"] for b in bars) >= 100 else 1, "bars": bars,
-            "note": f"IN {chart.get('unit', '').upper()}" if chart.get("unit") else None,
             "narration": " ".join(f"{label_of[i['ref']]}: {_fmt(values[i['ref']])} {unit_of.get(i['ref'], '')}.".replace(" .", ".")
                                   for i in chart.get("items", []) if i.get("ref") in values),
         })
@@ -238,9 +272,10 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
         scenes.append({
             "type": "stat", "headline": "The gap?",
             "stat": {"value": round(values[stat_ref], 1), "decimals": 1, "suffix": stat.get("suffix", ""), "label": stat.get("label", label_of[stat_ref].upper())},
-            "narration": test.get("explain", ""),
+            "narration": _stat_line(test.get("explain", ""), values[stat_ref], stat.get("suffix", "")),
         })
-    verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + str(r.get("nuance", ""))
+    nuance = _caveat(r.get("nuance"))
+    verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + nuance
     scenes += [
         {"type": "verdict", "verdict": verdict, "confidence": confidence,
          "headline": "It's a *myth*." if verdict == "MYTH" else "It's *true*.",
@@ -256,6 +291,8 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     fact_sheet.update({f"{c['label']} ({c.get('unit', '')})".replace(" ()", ""): f"{_fmt(values[k])} = {c['formula']}"
                        for k, c in calcs.items()})
     fact_sheet["Test"] = f"{label_of[test['left']]} {test['op']} {label_of[test['right']]} → {verdict}"
+    if nuance:
+        fact_sheet["Caveat"] = nuance
     fact_sheet["Sources verified"] = f"{sum(c['ok'] for c in checks)} of {len(checks)}"
     if any(not c["ok"] for c in checks):
         fact_sheet["Dropped (not verified)"] = "; ".join(f"{c['label']}: {c['why']}" for c in checks if not c["ok"])
@@ -282,7 +319,10 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
                 for k, v in facts.items()]
         + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]
         + [f"Test: {label_of[test['left']]} {test['op']} {label_of[test['right']]}"],
-        limitations=[str(r.get("nuance", ""))] if r.get("nuance") else [],
+        limitations=([nuance] if nuance else []) + [
+            "Each input is one published figure; real values vary with place, person and conditions.",
+            "Every fact was checked word for word on its source page, and the maths is listed above so you can redo it.",
+        ],
         theme=r.get("theme", "lime") if r.get("theme") in ("lime", "heat", "rain", "ice", "money") else "lime",
         illustration=r.get("mood"),
         place=(loc or {}).get("label", "") or claim,

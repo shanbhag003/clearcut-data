@@ -298,6 +298,6 @@ def run_checks(recipe: str, result: RecipeResult) -> list[dict[str, Any]]:
     for c in checks:
         if c.status == "pass" and c.caption_line:
             result.method.append(c.caption_line)
-            if not any("NOAA" in s for s in result.sources):
+            if "NOAA" in c.caption_line and not any("NOAA" in s for s in result.sources):
                 result.sources.append("NOAA Global Summary of the Day (station records)")
     return [asdict(c) for c in checks]
