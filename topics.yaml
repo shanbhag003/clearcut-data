@@ -19,26 +19,26 @@
     claim: The Great Wall of China is visible from space
     hook: Can you see the *Great Wall* from space?
 
-# EXPLAINED, made next (priority). The research is reused from the 27 Oct trial render.
-- id: parag-agrawal-parallel
-  recipe: explainer
-  priority: 1
-  claim: Who is Parag Agrawal, and what is Parallel Web Systems, the company he built?
-  params:
-    claim: Who is Parag Agrawal, and what is Parallel Web Systems, the company he built?
-    hook: Who is *Parag Agrawal*, and what is he building now?
-    brief: "Explain simply: his background (IIT Bombay, Stanford PhD, Twitter CTO then CEO until Elon Musk's takeover), then what Parallel Web Systems does (web search and research APIs built for AI agents), why it matters, and what it has raised."
-
-# EXPLAINED. Held until the facts settle: the reported inauguration is 3 November and sources still
-# disagree on the forest clearance stage. Research runs on the day it's made, not before.
+# EXPLAINED trade-off, made first: a live story (27 Oct), so the research is fresh on the day.
 - id: bhimashankar-hydro-tradeoff
   recipe: tradeoff
-  not_before: "2026-11-10"
+  priority: 2
   claim: Why clear a Western Ghats forest near Bhimashankar for a pumped storage hydro project, and could storage have been built another way?
   params:
     claim: Why clear a Western Ghats forest near Bhimashankar for a pumped storage hydro project, and could storage have been built another way?
     hook: Why cut a *Western Ghats forest* for clean power?
-    brief: Torrent Power's Karjat (Saidongar) pumped storage project, Raigad, Maharashtra, near Bhimashankar Wildlife Sanctuary.
+    brief: "Torrent Power's Karjat (Saidongar) pumped storage project, Raigad, Maharashtra, near Bhimashankar Wildlife Sanctuary. Cover the official reason (storing solar power for evening peaks) and whether batteries or other sites could do the job."
+
+# EXPLAINED, made after Bhimashankar. About the company first: what Parallel Web Systems does, simply.
+- id: parallel-web-systems
+  recipe: explainer
+  priority: 1
+  not_before: "2026-10-29"
+  claim: What is Parallel Web Systems, and why do AI agents need it?
+  params:
+    claim: What is Parallel Web Systems, and why do AI agents need it?
+    hook: What is *Parallel Web Systems*, and why do AI agents need it?
+    brief: "The company is the focus, explained for a curious 15-year-old: the problem (AI agents need to read the web, but the web is built for people), what Parallel sells (search, extract and deep research APIs for agents, its own web index), how it works in simple steps, who uses it and what it has raised. Its founder, Parag Agrawal (former Twitter CEO), gets only one point."
 
 - id: nyc-weekend-rain
   recipe: weather_days

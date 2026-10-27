@@ -277,6 +277,13 @@ def _save_and_send(store, draft: dict[str, Any], out_dir: Path, notify: bool,
 ALL_PLATFORMS = ("instagram", "youtube")
 
 
+def draft_waiting() -> str | None:
+    """A draft still in review or approved but not yet posted. The daily run skips while one exists,
+    so the schedule stays one reel a day and a reel made early (a hot topic) isn't followed by another."""
+    state = get_store().get_json("state.json", {})
+    return next((d for d, s in state.get("drafts", {}).items() if s in ("pending_review", "approved")), None)
+
+
 def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str, ...] = ALL_PLATFORMS) -> dict[str, Any]:
     store = get_store()
     state = store.get_json("state.json", {})

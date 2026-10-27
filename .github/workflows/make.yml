@@ -65,5 +65,6 @@ jobs:
       - name: Maths and guardrail tests (no video is made if these fail)
         run: python -m unittest discover -s tests -t .
         working-directory: pipeline
-      - run: python -m reelbot make ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
+      # The daily run makes nothing while a draft is still waiting; a manual run always makes one.
+      - run: python -m reelbot make ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }} ${{ github.event_name == 'schedule' && '--if-free' || '' }}
         working-directory: pipeline

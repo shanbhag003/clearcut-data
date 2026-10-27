@@ -23,6 +23,7 @@ def main() -> None:
     m.add_argument("--topic", help="topic id (default: next queued)")
     m.add_argument("--no-notify", action="store_true", help="don't send to Telegram")
     m.add_argument("--only", choices=["instagram", "youtube"], help="publish this draft to one platform only")
+    m.add_argument("--if-free", action="store_true", help="skip if a draft is already waiting for review or its slot")
     sub.add_parser("inbox", help="handle Telegram taps and messages (quick)")
     sub.add_parser("work", help="run queued render jobs: new drafts and revisions")
     sub.add_parser("poll", help="inbox + publish approved reels that are due")
@@ -32,8 +33,11 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cmd == "make":
-        from .make import make
+        from .make import draft_waiting, make
 
+        if args.if_free and (waiting := draft_waiting()):
+            print(f"Skipped: {waiting} is still waiting for review or its posting slot (one reel a day).")
+            return
         make(args.topic, notify=not args.no_notify, platforms=(args.only,) if args.only else ("instagram", "youtube"))
     elif args.cmd == "inbox":
         from .bot import drain_inbox

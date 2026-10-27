@@ -135,8 +135,17 @@ def spell_numbers(text: str) -> str:
 # ˈ marks the stressed syllable). Checked against how locals say them.
 PRONUNCIATIONS: dict[str, str] = {
     "Mumbai": "mˈʊmbaɪ",  # MUM-bye, stress on the first syllable (Kokoro default: moom-BYE)
+    # Indian names, said the Indian way rather than as English spellings.
+    "Parag": "pˈʌɹʌɡ",  # PUH-rug (default: puh-RAG)
+    "Agrawal": "ˈʌɡɹəwɑl",  # UG-ruh-waal (default: AG-ruh-wall)
+    "Bhimashankar": "bˈiməʃˌʌŋkəɹ",  # BHEE-muh-shun-kur
+    "Karjat": "kˈʌɹʤʌt",  # KUR-jut
+    "Saidongar": "sˈaɪdˌɔŋɡəɹ",  # SAI-dong-ur
+    "Raigad": "ɹˈaɪɡʌd",  # RAI-gud
+    "Pawar": "pəwˈɑɹ",  # puh-WAAR
 }
-_LEXICON = re.compile(r"\b(" + "|".join(map(re.escape, PRONUNCIATIONS)) + r")\b") if PRONUNCIATIONS else None
+# A listed word, optionally possessive ("Agrawal's" -> the listed sound + z).
+_LEXICON = re.compile(r"\b(" + "|".join(map(re.escape, PRONUNCIATIONS)) + r")(?:'s|’s)?\b") if PRONUNCIATIONS else None
 _tokenizer = None
 
 
@@ -150,11 +159,14 @@ def to_phonemes(text: str) -> str | None:
 
         _tokenizer = Tokenizer()
     out = []
-    for part in _LEXICON.split(text):
-        if part in PRONUNCIATIONS:
-            out.append(PRONUNCIATIONS[part])
-        elif part.strip():
-            out.append(_tokenizer.phonemize(part, "en-us"))
+    pos = 0
+    for m in _LEXICON.finditer(text):
+        if text[pos:m.start()].strip():
+            out.append(_tokenizer.phonemize(text[pos:m.start()], "en-us"))
+        out.append(PRONUNCIATIONS[m.group(1)] + ("z" if m.end() > m.end(1) else ""))
+        pos = m.end()
+    if text[pos:].strip():
+        out.append(_tokenizer.phonemize(text[pos:], "en-us"))
     return " ".join(p.strip() for p in out if p.strip())
 
 
