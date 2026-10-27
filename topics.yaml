@@ -29,11 +29,11 @@
     hook: Why cut a *Western Ghats forest* for clean power?
     brief: "Torrent Power's Karjat (Saidongar) pumped storage project, Raigad, Maharashtra, near Bhimashankar Wildlife Sanctuary. Cover the official reason (storing solar power for evening peaks) and whether batteries or other sites could do the job."
 
-# EXPLAINED, made after Bhimashankar. About the company first: what Parallel Web Systems does, simply.
+# EXPLAINED, made 28 Oct (Bhimashankar posted 27 Oct). About the company first: what Parallel Web Systems does, simply.
 - id: parallel-web-systems
   recipe: explainer
   priority: 1
-  not_before: "2026-10-29"
+  not_before: "2026-10-28"
   claim: What is Parallel Web Systems, and why do AI agents need it?
   params:
     claim: What is Parallel Web Systems, and why do AI agents need it?
