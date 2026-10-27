@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    paths: ["pipeline/**", ".github/workflows/tests.yml"]
+    paths: ["pipeline/**", ".github/workflows/**"]
   workflow_dispatch:
 
 jobs:
@@ -19,4 +19,18 @@ jobs:
       - run: pip install -r requirements.txt
         working-directory: pipeline
       - run: python -m unittest discover -s tests -t . -v
+        working-directory: pipeline
+
+  # The Bot, Ideas and Check workflows install only this short list (no voice model) to start fast.
+  # If the code imports something new at the top level, this fails here instead of breaking Telegram.
+  light-imports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests pyyaml boto3 holidays numpy soundfile
+      - run: python -c "import reelbot.bot, reelbot.review, reelbot.ideas, reelbot.recipes"
         working-directory: pipeline
