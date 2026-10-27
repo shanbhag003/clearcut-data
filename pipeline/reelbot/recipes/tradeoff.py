@@ -29,6 +29,7 @@ Find:
 
 Rules:
 - Every number must be a fact with a quote, or a formula over facts. Unit conversions may use plain constants.
+- Labels are short (at most 32 characters) and say whose number it is: "Trees cleared (permit)", "Torrent's capacity".
 - Formulas may use fact/calculation ids, numbers, + - * / **, parentheses, and min, max, abs, sqrt.
 - Voices are quotes, not paraphrases: 8-30 words copied exactly from the page.
 - Never conclude which side is right.
@@ -48,6 +49,16 @@ Return JSON only:
  "hashtags": ["#..."]}}"""
 
 QUOTE_CHARS = 150
+
+
+def _voice_checks(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each side's quote, checked word for word on its page."""
+    out = []
+    for v in r.get("voices", [])[:4]:
+        ok, why = verify_quote(v.get("url", ""), v.get("quote", ""))
+        out.append({"id": f"voice:{v.get('who', '')}", "label": f"Quote from {v.get('who', '?')}",
+                    "url": v.get("url", ""), "ok": ok, "why": why})
+    return out
 
 
 def _clip(quote: str) -> str:
@@ -70,15 +81,19 @@ def tradeoff(params: dict[str, Any]) -> RecipeResult:
         params["research"] = _research(question, params.get("brief", ""), RESEARCH_PROMPT)  # saved with the topic
     r = params["research"]
     facts, checks = _verified(r)
-    failed = [c for c in checks if not c["ok"]]
+    voice_checks = _voice_checks(r)
+    # Quotes count too: a side whose quote fails drops the whole "who says what" scene.
+    failed = [c for c in checks + voice_checks if not c["ok"]]
     if failed and not params.get("research_retried"):
-        fix = "These facts could not be verified (quote not found on that page). Find each on a different, " \
-              "plain-HTML source and copy the quote exactly: " + "; ".join(f"{c['id']} ({c['why']}, {c['url']})" for c in failed)
+        fix = "These could not be verified (quote not found on that page; some pages only show a headline to " \
+              "automated readers). Find each on a different, plain-HTML source and copy the quote exactly: " + \
+              "; ".join(f"{c['label']} ({c['why']}, {c['url']})" for c in failed)
         retry = _research(question, (params.get("brief", "") + " " + fix).strip(), RESEARCH_PROMPT)
         params["research_retried"] = True
         facts2, checks2 = _verified(retry)
-        if len(facts2) > len(facts):
-            params["research"], r, facts, checks = retry, retry, facts2, checks2
+        voice_checks2 = _voice_checks(retry)
+        if len(facts2) + sum(c["ok"] for c in voice_checks2) > len(facts) + sum(c["ok"] for c in voice_checks):
+            params["research"], r, facts, checks, voice_checks = retry, retry, facts2, checks2, voice_checks2
     values: dict[str, float] = {k: float(v["value"]) for k, v in facts.items()}
     calcs = {}
     for c in r.get("calculations", []):
@@ -94,7 +109,7 @@ def tradeoff(params: dict[str, Any]) -> RecipeResult:
         v = values[ref]
         decimals = 0 if abs(v) >= 100 else 1 if abs(v) >= 1 else 2
         return {"value": round(v, decimals), "decimals": decimals, "suffix": f" {unit_of.get(ref, '')}".rstrip(),
-                "label": _short(label_of[ref].upper(), 40)}
+                "label": _short(label_of[ref].upper(), 60)}  # wraps to two lines; never cut mid-phrase
 
     def said(ref: str) -> str:
         return f"{label_of[ref]}: {_fmt(values[ref])} {unit_of.get(ref, '')}".strip()
@@ -105,12 +120,9 @@ def tradeoff(params: dict[str, Any]) -> RecipeResult:
         raise ValueError("Couldn't verify numbers for both sides of the trade-off "
                          f"({', '.join(c['label'] + ': ' + c['why'] for c in checks if not c['ok']) or 'none listed'})")
 
-    voices, voice_checks = [], []
-    for v in r.get("voices", [])[:4]:
-        ok, why = verify_quote(v.get("url", ""), v.get("quote", ""))
-        voice_checks.append({"id": f"voice:{v.get('who', '')}", "label": f"Quote from {v.get('who', '?')}",
-                             "url": v.get("url", ""), "ok": ok, "why": why})
-        if ok:
+    voices = []
+    for v, c in zip(r.get("voices", [])[:4], voice_checks):
+        if c["ok"]:
             voices.append({"who": str(v["who"]).upper()[:28], "name": str(v["who"])[:40], "side": v.get("side", "for"), "says": _clip(v["quote"]),
                            "source": urlparse(v["url"]).netloc.removeprefix("www.").upper(), "url": v["url"]})
     # Both sides or neither: one side quoted alone would tilt the video.
