@@ -147,12 +147,12 @@ def tradeoff(params: dict[str, Any]) -> RecipeResult:
     # Both sides or neither: one side quoted alone would tilt the video.
     if not ({v["side"] for v in voices} >= {"for", "against"}):
         voices = []
-    # Equal numbers from each side (up to two each), "for" first; four cards get shorter quotes.
-    per_side = min(2, sum(v["side"] == "for" for v in voices), sum(v["side"] == "against" for v in voices))
-    voices = [v for v in voices if v["side"] == "for"][:per_side] + [v for v in voices if v["side"] == "against"][:per_side]
-    if len(voices) > 2:
-        for v in voices:
-            v["says"] = _clip(v["says"].rstrip("…"), 100)
+    # One voice per side, so the cards fit above the subtitles and neither side outnumbers the other.
+    # The "for" side prefers an official (government) speaker: their stated reason is what's being tested.
+    official = re.compile(r"minister|government|ministry|department|state|official|authority|cm", re.I)
+    fors = sorted((v for v in voices if v["side"] == "for"), key=lambda v: not official.search(v["name"]))
+    againsts = [v for v in voices if v["side"] == "against"]
+    voices = fors[:1] + againsts[:1] if fors and againsts else []
     quote_sources = {f"{v['name']} quote: {v.pop('url')}" for v in voices}
     names = {v["who"]: v.pop("name") for v in voices}  # "Rohit Pawar, NCP-SP", not .title()'s "Ncp-Sp"
 

@@ -21,7 +21,7 @@ from .recipes import RecipeResult, run_recipe
 from .reviewer import review_frames, review_illustration, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
-from .tts import speak
+from .tts import learn_names, speak
 from .verify import RecountMismatch, run_checks
 from .writer import Package, default_package, write
 
@@ -120,6 +120,15 @@ def _carry_wording(fresh: list[dict[str, Any]], previous: list[dict[str, Any]]) 
         if "headline" in new and "headline" in old:
             merged["headline"] = old["headline"]
         out.append(merged)
+    # Scenes the fresh data adds (e.g. a chart whose facts now verify) keep their place, right after
+    # the scene that precedes them in the fresh order; dropping them lost the battery chart once.
+    kept = {s["type"] for s in previous}
+    for i, new in enumerate(fresh):
+        if new["type"] not in kept:
+            before = next((fresh[j]["type"] for j in range(i - 1, -1, -1) if fresh[j]["type"] in kept), None)
+            at = next((k + 1 for k, s in enumerate(out) if s["type"] == before), 0) if before else 0
+            out.insert(at, new)
+            kept.add(new["type"])
     return out
 
 
@@ -165,6 +174,8 @@ def produce(
     shutil.rmtree(out_dir, ignore_errors=True)
     if not previous:  # a fresh draft gets a fresh illustration; revisions keep theirs
         shutil.rmtree(config.RUNS_DIR / draft_id, ignore_errors=True)
+    # Names (Indian places, people, companies) said the local way, learned once and reused by every reel.
+    log += learn_names([s["narration"] for s in scenes])
     _voice(draft_id, scenes)
     _pick_variants(draft_id, scenes)
     visuals.ensure_sfx()

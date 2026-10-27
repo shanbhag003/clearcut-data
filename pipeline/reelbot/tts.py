@@ -112,6 +112,58 @@ _UNIT = re.compile(r"(\d[\d,]*(?:\.\d+)?(?: (?:thousand|million|billion|lakh|cro
                    + r")(?![\w/²])")
 
 
+_AMOUNT = r"(\d[\d,]*(?:\.\d+)?(?: (?:thousand|million|billion|trillion|lakh|crore))?)"
+# Currency symbols and codes, said as words after the amount: "Rs 4.7" -> "4.7 rupees".
+_CURRENCY = [
+    (re.compile(r"(?:₹|\bRs\.?|\bINR)\s?" + _AMOUNT), r"\1 rupees"),
+    (re.compile(r"\$\s?" + _AMOUNT), r"\1 dollars"),
+    (re.compile(r"(?:€)\s?" + _AMOUNT), r"\1 euros"),
+    (re.compile(r"(?:£)\s?" + _AMOUNT), r"\1 pounds"),
+    (re.compile(_AMOUNT + r"\s?(?:USD|US dollars)\b"), r"\1 dollars"),
+    (re.compile(_AMOUNT + r"\s?(?:INR|Rs\.?)(?![\w/])"), r"\1 rupees"),
+]
+# Units and codes with no number right before them ("per kWh", "in MW", "Rs per unit").
+_BARE_UNITS = {u: UNITS[u] for u in ("kWh", "MWh", "GWh", "MW", "GW", "kW", "km", "km²", "ha", "INR")}
+_BARE_UNITS.update({"Rs": ("rupee", "rupees"), "USD": ("dollar", "dollars")})
+_BARE = re.compile(r"(?<![\w/])(" + "|".join(map(re.escape, sorted(_BARE_UNITS, key=len, reverse=True))) + r")(?![\w/²])")
+_SYMBOLS = [(re.compile(r"\s*&\s*"), " and "), (re.compile(r"~\s?"), "about "), (re.compile(r"\bvs\.?(?=\s)"), "versus"),
+            (re.compile(r"\be\.g\.,?"), "for example"), (re.compile(r"\bi\.e\.,?"), "that is"), (re.compile(r"\betc\."), "et cetera"),
+            (re.compile(r"(?<=\d)\s?[-–]\s?(?=\d)"), " to "), (re.compile(r"[“”\"]"), ""), (re.compile(r"/(?=\s|$)"), "")]
+# Abbreviations said as words, not spelled out. Anything else in capitals (2-4 letters) is spelled.
+SAY_AS_WORD = {"NASA", "ISRO", "NATO", "OPEC", "COVID", "SEBI", "NITI", "UNESCO", "UNICEF", "LASER", "RADAR", "SIM", "PIN",
+               "OK", "TV"}
+_ACRONYM = re.compile(r"\b([A-Z]{2,4})(s?)\b")
+LETTER_NAMES = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "eigh bee see dee ee ef jee aitch eye jay kay el em en oh pee cue "
+                                                        "ar ess tee you vee double-you ex why zed".split()))
+_SINGULAR = re.compile(r"\b(per|a|an|each|every)\s$")
+_CAMEL = re.compile(r"\b([A-Z][a-z]+)([A-Z][a-z]+)\b")  # CareEdge -> Care Edge
+
+
+def speakable(text: str) -> str:
+    """Symbols, currencies and abbreviations as a narrator would say them. Runs before units and numbers."""
+    for pattern, repl in _CURRENCY:
+        text = pattern.sub(repl, text)
+    for pattern, repl in _SYMBOLS:
+        text = pattern.sub(repl, text)
+    text = say_units(text)
+    # "per kWh" / "a MW" take the singular, "in MW" the plural.
+    text = _BARE.sub(lambda m: _BARE_UNITS[m.group(1)][0 if _SINGULAR.search(text[:m.start()]) else 1], text)
+    text = re.sub(r"\b([A-Z]{2,4})-([A-Z]{1,4})\b", r"\1 \2", text)  # NCP-SP -> NCP SP
+    text = _CAMEL.sub(lambda m: m.group(0) if m.group(0) in PRONUNCIATIONS else f"{m.group(1)} {m.group(2)}", text)
+
+    def letters(m: re.Match) -> str:
+        word, plural = m.group(1), m.group(2)
+        if word in SAY_AS_WORD or word in PRONUNCIATIONS:
+            return m.group(0)
+        # Letter names as words: a lone "A" would be read as the article "uh". "APIs" -> "ay pee eyes".
+        names = [LETTER_NAMES[c] for c in word]
+        if plural:
+            names[-1] += "es" if names[-1].endswith(("ss", "x", "ch")) else "s"
+        return " ".join(names)
+
+    return re.sub(r"\s{2,}", " ", _ACRONYM.sub(letters, text)).strip()
+
+
 def say_units(text: str) -> str:
     """Only right after a number, so a stray "m" or "ha" in a sentence is left alone."""
     def full(m: re.Match) -> str:
@@ -148,35 +200,112 @@ PRONUNCIATIONS: dict[str, str] = {
     "Sahyadri": "səhjˈɑdɹi",  # suh-HYAA-dree
     "Sahyadris": "səhjˈɑdɹiz",
 }
-# A listed word, optionally possessive ("Agrawal's" -> the listed sound + z).
-_LEXICON = re.compile(r"\b(" + "|".join(map(re.escape, PRONUNCIATIONS)) + r")(?:'s|’s)?\b") if PRONUNCIATIONS else None
 _tokenizer = None
+_lexicon_cache: tuple[int, re.Pattern | None] = (-1, None)
 
 
-def to_phonemes(text: str) -> str | None:
-    """Phonemes for `text` with the pronunciation list applied, or None if no listed word appears."""
+def _lexicon() -> re.Pattern | None:
+    """A listed word, optionally possessive ("Agrawal's" -> the listed sound + z). Rebuilt when names are learned."""
+    global _lexicon_cache
+    if _lexicon_cache[0] != len(PRONUNCIATIONS):
+        words = sorted(PRONUNCIATIONS, key=len, reverse=True)
+        _lexicon_cache = (len(PRONUNCIATIONS), re.compile(r"\b(" + "|".join(map(re.escape, words)) + r")(?:'s|’s)?\b") if words else None)
+    return _lexicon_cache[1]
+
+
+def _tok():
     global _tokenizer
-    if not _LEXICON or not _LEXICON.search(text):
-        return None
     if _tokenizer is None:
         from kokoro_onnx.tokenizer import Tokenizer
 
         _tokenizer = Tokenizer()
+    return _tokenizer
+
+
+NAMES_PROMPT = """These lines will be read aloud by an American-English text-to-speech voice for an Indian audience:
+{text}
+
+List every name or non-English word in them that this voice would say wrongly if it read the spelling the
+English way: Indian (and other non-English) people, places, rivers, mountains, foods, festivals.
+Say them the way people from that place say them (Indian names as Indians say them).
+Never include: ordinary English words, even inside a name (Parallel, Torrent, Power, Web, Systems); well-known
+English names (Twitter, Elon Musk); units, currencies or abbreviations (Rs, ha, crore, kWh, NCP, CEO), which
+are handled separately; and these, already handled: {known}. An empty list is a fine answer.
+
+Give each as phonemes in this exact IPA style (stress mark ˈ before the stressed syllable):
+  Mumbai: mˈʊmbaɪ   Agrawal: ˈʌɡɹəwɑl   Bhimashankar: bˈiməʃˌʌŋkəɹ   Karjat: kˈʌɹʤʌt   Ghats: ɡˈɑts
+Use only these symbols: {symbols}
+The word must be spelled exactly as in the lines (one word, no spaces).
+
+Return JSON: {{"words": {{"Word": "phonemes"}}}}"""
+LEARNED_KEY = "pronunciations.json"
+# English words that turn up capitalised in names; never re-pronounced.
+NOT_NAMES = {"parallel", "torrent", "power", "web", "systems", "energy", "minister", "western", "sanctuary",
+             "wildlife", "project", "state", "national", "park", "river", "valley", "lake", "temple", "fort"}
+
+
+def learn_names(lines: list[str]) -> list[str]:
+    """Adds pronunciations for names in `lines` before they are voiced: ones learned in earlier reels (kept in
+    R2 so every reel says a name the same way), then any new ones Claude spots. Returns notes for the log."""
+    from .llm import LLMUnavailable, complete_json
+    from .store import get_store
+
+    notes = []
+    try:
+        store = get_store()
+        learned = store.get_json(LEARNED_KEY) or {}
+    except Exception as e:  # no store: the built-in list still applies
+        return [f"pronunciations: shared list unavailable ({str(e)[:80]})"]
+    for word, ipa in learned.items():
+        PRONUNCIATIONS.setdefault(word, ipa)
+    text = "\n".join(lines)
+    vocab = set(_tok().vocab)
+    try:
+        out = complete_json(NAMES_PROMPT.format(text=text, known=", ".join(sorted(PRONUNCIATIONS)),
+                                                symbols="".join(sorted(c for c in vocab if not c.isascii() or c.isalpha()))))
+    except LLMUnavailable as e:
+        return [f"pronunciations: no new names checked ({e})"]
+    words = out.get("words", {}) if isinstance(out, dict) else {}
+    new = {}
+    for word, ipa in words.items():
+        word, ipa = str(word).strip(), str(ipa).strip()
+        # Names only: capitalised, letters only, not an abbreviation; and phonemes the voice can say.
+        if (re.fullmatch(r"[A-Z][a-z]{2,}(?:[A-Z][a-z]+)*", word) and word not in PRONUNCIATIONS
+                and word.lower() not in NOT_NAMES and re.search(rf"\b{re.escape(word)}\b", text)
+                and ipa and all(c in vocab for c in ipa)):
+            new[word] = ipa
+    if new:
+        PRONUNCIATIONS.update(new)
+        learned.update(new)
+        try:
+            store.put_json(LEARNED_KEY, learned)
+        except Exception:
+            pass
+        notes.append("pronunciations learned: " + ", ".join(f"{w} /{p}/" for w, p in new.items()))
+    return notes
+
+
+def to_phonemes(text: str) -> str | None:
+    """Phonemes for `text` with the pronunciation list applied, or None if no listed word appears."""
+    lexicon = _lexicon()
+    if not lexicon or not lexicon.search(text):
+        return None
+    tok = _tok()
     out = []
     pos = 0
-    for m in _LEXICON.finditer(text):
+    for m in lexicon.finditer(text):
         if text[pos:m.start()].strip():
-            out.append(_tokenizer.phonemize(text[pos:m.start()], "en-us"))
+            out.append(tok.phonemize(text[pos:m.start()], "en-us"))
         out.append(PRONUNCIATIONS[m.group(1)] + ("z" if m.end() > m.end(1) else ""))
         pos = m.end()
     if text[pos:].strip():
-        out.append(_tokenizer.phonemize(text[pos:], "en-us"))
+        out.append(tok.phonemize(text[pos:], "en-us"))
     return " ".join(p.strip() for p in out if p.strip())
 
 
 def speak(text: str, dest: Path, voice: str | None = None, speed: float = 1.08) -> int:
     """Writes `dest` and returns its length in frames."""
-    spoken = spell_numbers(say_units(text))
+    spoken = spell_numbers(speakable(text))
     phonemes = to_phonemes(spoken)
     samples, rate = _kokoro().create(
         phonemes or spoken, voice=voice or config.TTS_VOICE, speed=speed, lang="en-us", is_phonemes=bool(phonemes)

@@ -53,6 +53,19 @@ class Voice(unittest.TestCase):
                          ["two thousand and five", "nineteen oh five", "two thousand", "nineteen hundred"])
         self.assertEqual(spell_numbers("1,044 days"), "one thousand and forty-four days")  # counts aren't years
 
+    def test_currency_abbreviations_and_symbols_said_in_words(self):
+        from reelbot.tts import speakable
+
+        self.assertEqual(speakable("Pumped storage Rs 4.7 per kWh, batteries Rs 6.6"),
+                         "Pumped storage 4.7 rupees per kilowatt hour, batteries 6.6 rupees")
+        self.assertEqual(speakable("Rs 13,505 crore, ₹4.5 crore per MW, $100 million"),
+                         "13,505 crore rupees, 4.5 crore rupees per megawatt, 100 million dollars")
+        self.assertEqual(speakable("measured in MW"), "measured in megawatts")
+        self.assertEqual(speakable("Twitter's CEO sells APIs to AI agents"),
+                         "Twitter's see ee oh sells eigh pee eyes to eigh eye agents")  # a lone A isn't "uh"
+        self.assertEqual(speakable("NASA & ISRO, NCP-SP"), "NASA and ISRO, en see pee ess pee")
+        self.assertEqual(speakable("CareEdge says 2-3 times, ~20%"), "Care Edge says 2 to 3 times, about 20 percent")
+
     def test_units_read_in_full(self):
         from reelbot.tts import say_units
 
@@ -186,6 +199,16 @@ class Explained(unittest.TestCase):
         self.assertEqual(_clip("depended on coal at night"), "…depended on coal at night")  # an excerpt says so
         self.assertEqual(_clip("Sahyadris must be protected."), "Sahyadris must be protected.")
 
+    def test_revision_keeps_scenes_the_fresh_data_adds(self):
+        from reelbot.make import _carry_wording
+
+        fresh = [{"type": t, "narration": "new", "headline": "new"} for t in ("hook", "map", "ledger", "bars", "verdict")]
+        previous = [{"type": t, "narration": "old", "headline": "old"} for t in ("hook", "map", "ledger", "verdict")]
+        out = _carry_wording(fresh, previous)
+        self.assertEqual([s["type"] for s in out], ["hook", "map", "ledger", "bars", "verdict"])
+        self.assertEqual(out[2]["narration"], "old")  # wording kept where the scene existed
+        self.assertEqual(out[3]["narration"], "new")
+
     def test_trade_off_has_no_confidence_line(self):
         from reelbot.caption import verdict_line
 
@@ -229,6 +252,36 @@ class Director(unittest.TestCase):
         self.assertEqual(swapped[1]["durationInFrames"], 90)
         self.assertEqual(library_scenes(swapped)[1]["type"], "bars")
         self.assertEqual(_key(scenes + [{"type": "bars"}], 2), "bars#1")
+
+
+class Names(unittest.TestCase):
+    def test_new_names_are_learned_once_and_bad_phonemes_dropped(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from reelbot import tts
+        from reelbot.store import LocalStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = LocalStore(Path(tmp))
+            reply = {"words": {"Lonavala": "lˈoʊnəvˌɑlə", "Khandala": "kʰ@ndala", "Pune": "pˈunɛ", "Missing": "mˈɪsɪŋ",
+                               "Parallel": "pˈɛɹəlɛl", "Rs": "ɹˈupiːz", "NCP-SP": "ˈɛn"}}
+            saved = dict(tts.PRONUNCIATIONS)
+            try:
+                with mock.patch("reelbot.store.get_store", return_value=store),                      mock.patch("reelbot.llm.complete_json", return_value=reply):
+                    notes = tts.learn_names(["From Lonavala to Khandala and Pune. Parallel charges Rs 5. NCP-SP said."])
+                for word in ("Parallel", "Rs", "NCP-SP"):  # English words, units and abbreviations are not names
+                    self.assertNotIn(word, store.get_json(tts.LEARNED_KEY))
+                self.assertIn("Lonavala", tts.PRONUNCIATIONS)
+                self.assertNotIn("Khandala", tts.PRONUNCIATIONS)  # "@" isn't a phoneme the voice knows
+                self.assertNotIn("Missing", tts.PRONUNCIATIONS)  # not in the lines
+                self.assertEqual(set(store.get_json(tts.LEARNED_KEY)), {"Lonavala", "Pune"})
+                self.assertTrue(notes and "Lonavala" in notes[0])
+                self.assertIn("lˈoʊnəvˌɑlə", tts.to_phonemes("We drove to Lonavala."))
+            finally:
+                tts.PRONUNCIATIONS.clear()
+                tts.PRONUNCIATIONS.update(saved)
 
 
 class ImageBudget(unittest.TestCase):
