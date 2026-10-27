@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import json
 import math
 from pathlib import Path
@@ -200,12 +201,48 @@ def illustration_subject(place: str, mood: str, feedback: str = "") -> str:
         return mood
 
 
+# Workers AI gives 10,000 free "neurons" a day. Going over locks image generation for hours past
+# midnight UTC (it blocked the 27 Oct morning run), so we stay well under it. Costs measured from
+# Cloudflare's usage analytics: a Phoenix image ~3,100, a Flux image ~250.
+NEURONS = {"phoenix": 3200, "flux": 260}
+DAILY_NEURONS = 8000
+BUDGET_KEY = "ai-budget.json"
+last_skip = ""  # why the latest illustrate() call drew nothing, for the Telegram note
+
+
+def _budget(spend: int = 0, exhausted: bool = False) -> int:
+    """Neurons left today (UTC); records spending. Kept in its own R2 file, apart from state.json."""
+    from .store import get_store
+
+    store = get_store()
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    b = store.get_json(BUDGET_KEY) or {}
+    if b.get("date") != today:
+        b = {"date": today, "used": 0}
+    if spend or exhausted:
+        b["used"] = DAILY_NEURONS if exhausted else b["used"] + spend
+        store.put_json(BUDGET_KEY, b)
+    return DAILY_NEURONS - b["used"]
+
+
 def illustrate(subject: str, dest: Path, model: str = "phoenix") -> Path | None:
-    """One AI illustration via our Worker: "phoenix" (Leonardo, follows prompts closely, ~4 free a day) or
-    "flux" (Flux Schnell, many free a day). Returns None (the video goes without) on any failure."""
+    """One AI illustration via our Worker: "phoenix" (Leonardo, follows prompts closely, ~2 a day within
+    budget) or "flux" (Flux Schnell, ~30 a day). Phoenix falls back to Flux when the budget is short.
+    Returns None (the video goes without) on any failure, with the reason in `last_skip`."""
+    global last_skip
     secret = config.env("TELEGRAM_WEBHOOK_SECRET")
     if not secret:
+        last_skip = "no Worker secret set"
         return None
+    try:
+        left = _budget()
+        if model == "phoenix" and left < NEURONS["phoenix"]:
+            model = "flux"
+        if left < NEURONS[model]:
+            last_skip = "today's free image allowance is used up (it refills tomorrow)"
+            return None
+    except Exception as e:  # no budget file reachable: draw anyway
+        print(f"  image budget unavailable: {e}")
     try:
         r = requests.post(
             f"{config.env('WORKER_URL', 'https://clearcut-bot.kshanbhag231.workers.dev')}/illustrate",
@@ -213,12 +250,21 @@ def illustrate(subject: str, dest: Path, model: str = "phoenix") -> Path | None:
             json={"prompt": f"{subject}, {ILLUSTRATION_STYLE}", "model": model},
             timeout=120,
         )
+        if "4006" in r.text:  # Cloudflare's "daily free allocation used up"
+            _budget(exhausted=True)
+            last_skip = "Cloudflare's free image allowance is used up (it refills tomorrow)"
+            return None
         r.raise_for_status()
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(base64.b64decode(r.json()["image"]))
+        try:
+            _budget(spend=NEURONS[model])
+        except Exception:
+            pass
         return dest
     except Exception as e:  # the illustration is decoration; never block a draft on it
         print(f"  illustration skipped: {e}")
+        last_skip = f"the image service failed ({str(e)[:80]})"
         return None
 
 

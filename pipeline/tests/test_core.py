@@ -53,6 +53,16 @@ class Voice(unittest.TestCase):
                          ["two thousand and five", "nineteen oh five", "two thousand", "nineteen hundred"])
         self.assertEqual(spell_numbers("1,044 days"), "one thousand and forty-four days")  # counts aren't years
 
+    def test_units_read_in_full(self):
+        from reelbot.tts import say_units
+
+        self.assertEqual(say_units("The wall is 6.0 m wide. The ISS orbits at 400 km."),
+                         "The wall is 6.0 metres wide. The ISS orbits at 400 kilometres.")
+        self.assertEqual(say_units("233 ha, 3,000 MW and 4.8 INR/kWh"), "233 hectares, 3,000 megawatts and 4.8 rupees per kilowatt hour")
+        self.assertEqual(say_units("60.0 arcsec, 1 km, 19.4× and 35°C"), "60.0 arcseconds, 1 kilometre, 19.4 times and 35 degrees Celsius")
+        self.assertEqual(say_units("I'm a ham radio fan, 3 mangoes"), "I'm a ham radio fan, 3 mangoes")  # no unit, no change
+        self.assertEqual(say_units("6,570 million kWh a year"), "6,570 million kilowatt hours a year")
+
 
 class Guardrails(unittest.TestCase):
     def test_number_extraction_and_rounding(self):
@@ -187,6 +197,41 @@ class Explained(unittest.TestCase):
                             "now": {"id": "now", "status": "queued"}}}
         self.assertEqual(pick_topic(state, None)["id"], "now")
         self.assertEqual(pick_topic(state, "later")["id"], "later")  # asking for it by name still works
+
+
+class ImageBudget(unittest.TestCase):
+    def test_phoenix_falls_back_to_flux_then_stops_under_the_cap(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from reelbot import visuals
+        from reelbot.store import LocalStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = LocalStore(Path(tmp))
+            sent = []
+
+            class Reply:
+                text = '{"image": ""}'
+
+                def raise_for_status(self):
+                    pass
+
+                def json(self):
+                    return {"image": ""}
+
+            def post(url, headers, json, timeout):
+                sent.append(json["model"])
+                return Reply()
+
+            with mock.patch("reelbot.store.get_store", return_value=store), mock.patch.object(visuals.requests, "post", post),                  mock.patch.object(visuals.config, "env", lambda k, d=None: "secret" if k == "TELEGRAM_WEBHOOK_SECRET" else d):
+                for _ in range(12):
+                    visuals.illustrate("x", Path(tmp) / "a.jpg", "phoenix")
+            self.assertEqual(sent[:2], ["phoenix", "phoenix"])  # 6,400 of 8,000
+            self.assertEqual(set(sent[2:]), {"flux"})
+            self.assertLessEqual(store.get_json(visuals.BUDGET_KEY)["used"], visuals.DAILY_NEURONS)
+            self.assertIn("used up", visuals.last_skip)
 
 
 class SharedState(unittest.TestCase):

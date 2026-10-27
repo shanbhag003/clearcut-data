@@ -72,6 +72,9 @@ def review_message(draft: dict[str, Any]) -> str:
         lines.append("<i>Tap ✏️ Request changes and say \"fix these\", or fix it in your own words.</i>")
     else:
         lines.append("✅ <b>Ready to post.</b> The fact-checker found nothing wrong.")
+    skipped = [l.removeprefix("illustration skipped: ") for l in draft.get("review_log", []) if l.startswith("illustration skipped: ")]
+    if skipped:
+        lines += ["", f"🖼 <b>No opening illustration:</b> {esc(skipped[-1])}. The video opens on the title card."]
     if polish:
         lines += ["", f"💡 <b>Optional polish</b> ({len(polish)})"]
         lines += [_item(n, i, scenes) for n, i in enumerate(polish[:3], 1)]

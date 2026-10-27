@@ -96,6 +96,31 @@ def year_to_words(year: int, plural: bool = False) -> str:
     return words
 
 
+# Unit symbols after a number, said in full: "6.0 m" -> "6.0 metres". (singular, plural)
+UNITS: dict[str, tuple[str, str]] = {
+    "km²": ("square kilometre", "square kilometres"), "km/h": ("kilometre per hour", "kilometres per hour"),
+    "m/s": ("metre per second", "metres per second"), "INR/kWh": ("rupee per kilowatt hour", "rupees per kilowatt hour"),
+    "km": ("kilometre", "kilometres"), "cm": ("centimetre", "centimetres"), "mm": ("millimetre", "millimetres"),
+    "m": ("metre", "metres"), "ha": ("hectare", "hectares"), "kg": ("kilogram", "kilograms"),
+    "kWh": ("kilowatt hour", "kilowatt hours"), "MWh": ("megawatt hour", "megawatt hours"),
+    "GWh": ("gigawatt hour", "gigawatt hours"), "MW": ("megawatt", "megawatts"), "GW": ("gigawatt", "gigawatts"),
+    "kW": ("kilowatt", "kilowatts"), "arcsec": ("arcsecond", "arcseconds"), "arcmin": ("arcminute", "arcminutes"),
+    "°C": ("degree Celsius", "degrees Celsius"), "°F": ("degree Fahrenheit", "degrees Fahrenheit"),
+    "pts": ("point", "points"), "INR": ("rupee", "rupees"), "%": ("percent", "percent"), "×": ("times", "times"),
+}
+_UNIT = re.compile(r"(\d[\d,]*(?:\.\d+)?(?: (?:thousand|million|billion|lakh|crore))?)\s?(" + "|".join(map(re.escape, sorted(UNITS, key=len, reverse=True)))
+                   + r")(?![\w/²])")
+
+
+def say_units(text: str) -> str:
+    """Only right after a number, so a stray "m" or "ha" in a sentence is left alone."""
+    def full(m: re.Match) -> str:
+        one, many = UNITS[m.group(2)]
+        return f"{m.group(1)} {one if m.group(1) in ('1', '1.0') else many}"
+
+    return _UNIT.sub(full, text)
+
+
 def spell_numbers(text: str) -> str:
     def say(m: re.Match) -> str:
         whole, _, frac = m.group(1).replace(",", "").partition(".")
@@ -135,7 +160,7 @@ def to_phonemes(text: str) -> str | None:
 
 def speak(text: str, dest: Path, voice: str | None = None, speed: float = 1.08) -> int:
     """Writes `dest` and returns its length in frames."""
-    spoken = spell_numbers(text)
+    spoken = spell_numbers(say_units(text))
     phonemes = to_phonemes(spoken)
     samples, rate = _kokoro().create(
         phonemes or spoken, voice=voice or config.TTS_VOICE, speed=speed, lang="en-us", is_phonemes=bool(phonemes)
