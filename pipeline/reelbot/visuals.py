@@ -22,8 +22,11 @@ import soundfile as sf
 
 from . import config
 
-# 1:10m outlines: detailed enough for the zoomed-in coastline around the city.
-NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
+# 1:10m outlines: detailed enough for the zoomed-in coastline around the city. The India "point of view"
+# edition draws borders as the Government of India does (all of Jammu & Kashmir, Ladakh and Arunachal
+# Pradesh in India). The channel publishes from India, where maps must show the official boundary, so
+# every map uses it, not only maps of India.
+NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries_ind.geojson"
 DETAIL_KM = 150  # full detail within this distance of the city; simplified further out
 MAP_W, MAP_H = 912, 860
 ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, subtle grain texture, dark charcoal "
@@ -34,7 +37,7 @@ ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, s
 
 
 def _countries() -> list[dict[str, Any]]:
-    path = config.MODELS_DIR / "maps" / "ne_10m_admin_0_countries.geojson"
+    path = config.MODELS_DIR / "maps" / NATURAL_EARTH.rsplit("/", 1)[1]
     if not path.exists() or path.stat().st_size == 0:
         path.parent.mkdir(parents=True, exist_ok=True)
         r = requests.get(NATURAL_EARTH, timeout=120)

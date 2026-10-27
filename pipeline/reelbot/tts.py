@@ -143,6 +143,10 @@ PRONUNCIATIONS: dict[str, str] = {
     "Saidongar": "sˈaɪdˌɔŋɡəɹ",  # SAI-dong-ur
     "Raigad": "ɹˈaɪɡʌd",  # RAI-gud
     "Pawar": "pəwˈɑɹ",  # puh-WAAR
+    "Ghats": "ɡˈɑts",  # GAATS, as in the Western Ghats (default: gats, rhyming with hats)
+    "Ghat": "ɡˈɑt",
+    "Sahyadri": "səhjˈɑdɹi",  # suh-HYAA-dree
+    "Sahyadris": "səhjˈɑdɹiz",
 }
 # A listed word, optionally possessive ("Agrawal's" -> the listed sound + z).
 _LEXICON = re.compile(r"\b(" + "|".join(map(re.escape, PRONUNCIATIONS)) + r")(?:'s|’s)?\b") if PRONUNCIATIONS else None

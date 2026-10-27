@@ -131,6 +131,10 @@ export const IllustratedHook: React.FC<{ scene: HookScene }> = ({ scene }) => {
 };
 
 /** The country draws itself, the camera flies to the city, a heat/rain glow pulses there. */
+// Fixed height that never shrinks: with a two-line headline a flexible box got squeezed and its hidden
+// overflow cropped tall countries (India's southern tip). The map is scaled to fit inside it.
+const MAP_BOX_H = 760;
+
 export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -141,7 +145,7 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const fly = ease(interpolate(frame, [34, 88], [0, 1], clamp));
   // Zoom so the true-scale 25 km square ends up ~110px on screen (2.4x-18x; the coastline near the
   // city is drawn from 1:10m data, so it stays detailed this close in).
-  const display = Math.min(912 / m.width, 860 / m.height);
+  const display = Math.min(912 / m.width, MAP_BOX_H / m.height);
   const square = 25 * (m.kmPx ?? 0.3);
   // Without a grid square (non-weather claims) a moderate zoom is enough to show the place.
   const target = m.kmPx ? Math.min(26, Math.max(2.4, 150 / (square * display))) : 4;
@@ -158,8 +162,8 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
-      <div style={{ position: "relative", width: 912, height: 860, overflow: "hidden", borderRadius: 24, background: colors.panel }}>
-        <svg width={912} height={860} viewBox={`0 0 ${m.width} ${m.height}`} preserveAspectRatio="xMidYMid meet">
+      <div style={{ position: "relative", width: 912, height: MAP_BOX_H, flexShrink: 0, overflow: "hidden", borderRadius: 24, background: colors.panel }}>
+        <svg width={912} height={MAP_BOX_H} viewBox={`0 0 ${m.width} ${m.height}`} preserveAspectRatio="xMidYMid meet">
           <defs>
             <radialGradient id="glow">
               <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.85" />
