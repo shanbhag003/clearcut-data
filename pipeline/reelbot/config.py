@@ -40,5 +40,7 @@ TTS_VOICE = env("TTS_VOICE", "af_heart")
 # Sonnet is plenty for short narration and uses less of the Pro allowance than Opus.
 CLAUDE_MODEL = env("CLAUDE_MODEL", "sonnet")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")
-# Approved reels are published on the first poll at or after this UTC hour.
-PUBLISH_HOUR_UTC = int(env("PUBLISH_HOUR_UTC", "13") or 13)
+# Approved reels are published on the first poll at or after this UTC time (07:30 UTC = 1:00 PM IST).
+_h, _, _m = (env("PUBLISH_TIME_UTC", "07:30") or "07:30").partition(":")
+PUBLISH_TIME_UTC = (int(_h), int(_m or 0))
+PUBLISH_LABEL = env("PUBLISH_LABEL", "1:00 PM IST") or "1:00 PM IST"

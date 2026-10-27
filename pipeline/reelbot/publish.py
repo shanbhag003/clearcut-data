@@ -88,12 +88,17 @@ def _youtube_access_token() -> str:
     return r.json()["access_token"]
 
 
+def _youtube_safe(text: str) -> str:
+    """YouTube rejects < and > anywhere in titles and descriptions ("invalid video description")."""
+    return text.replace(" < ", " less than ").replace(" > ", " more than ").replace("<", "‹").replace(">", "›")
+
+
 def publish_youtube(video: Path, title: str, description: str) -> str:
     token = _youtube_access_token()
     meta = {
         "snippet": {
-            "title": f"{title} #Shorts"[:100],
-            "description": description[:4900],
+            "title": _youtube_safe(f"{title} #Shorts")[:100],
+            "description": _youtube_safe(description)[:4900],
             "categoryId": "27",  # Education
         },
         "status": {"privacyStatus": config.env("YT_PRIVACY", "public"), "selfDeclaredMadeForKids": False},

@@ -73,7 +73,7 @@ def _callback(store, state: dict[str, Any], cb: dict[str, Any]) -> None:
     clear = True
     if action == "a":
         ok = _set_draft_status(store, state, ref, "approved")
-        reply = f"✅ {ref} approved — posts at {config.PUBLISH_HOUR_UTC:02d}:00 UTC" if ok else f"{ref} can't be changed (not found, or already dropped or published)"
+        reply = f"✅ {ref} approved — posts at {config.PUBLISH_LABEL}" if ok else f"{ref} can't be changed (not found, or already dropped or published)"
     elif action == "p":
         ok = _set_draft_status(store, state, ref, "approved", publish_now=True)
         reply = f"🚀 {ref} publishing now…" if ok else f"{ref} can't be changed (not found, or already dropped or published)"

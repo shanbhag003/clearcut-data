@@ -2,7 +2,7 @@ name: Make reel
 
 on:
   schedule:
-    - cron: "30 5 * * *" # daily 05:30 UTC; review on your phone, publishes at PUBLISH_HOUR_UTC
+    - cron: "30 1 * * *" # 7:00 AM IST, so there's the morning to review before the 1:00 PM IST post
   workflow_dispatch:
     inputs:
       topic:
@@ -36,7 +36,7 @@ jobs:
       YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
       BRAND_NAME: ${{ vars.BRAND_NAME }}
       TTS_VOICE: ${{ vars.TTS_VOICE }}
-      PUBLISH_HOUR_UTC: ${{ vars.PUBLISH_HOUR_UTC }}
+      PUBLISH_TIME_UTC: ${{ vars.PUBLISH_TIME_UTC }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

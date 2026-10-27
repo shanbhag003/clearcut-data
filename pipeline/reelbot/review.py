@@ -64,7 +64,7 @@ def publish_due() -> None:
     store = get_store()
     state = store.get_json("state.json", {})
     now = dt.datetime.now(dt.timezone.utc)
-    slot_open = now.hour >= config.PUBLISH_HOUR_UTC and state.get("last_published") != now.date().isoformat()
+    slot_open = (now.hour, now.minute) >= config.PUBLISH_TIME_UTC and state.get("last_published") != now.date().isoformat()
     for did, status in list(state.get("drafts", {}).items()):
         if status != "approved":
             continue

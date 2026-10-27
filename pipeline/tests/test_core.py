@@ -67,6 +67,12 @@ class Guardrails(unittest.TestCase):
                      "Source: Source A", "#a #b #c"):
             self.assertIn(part, c)
 
+    def test_youtube_text_has_no_angle_brackets(self):
+        from reelbot.publish import _youtube_safe
+
+        self.assertEqual(_youtube_safe("Test: wall < eye limit"), "Test: wall less than eye limit")
+        self.assertNotRegex(_youtube_safe("a<b>c"), "[<>]")
+
     def test_scene_order_rules(self):
         scenes = [{"type": t} for t in ("hook", "counters", "bars", "waffle", "stat", "verdict", "cta")]
         self.assertEqual(_valid_order([0, 2, 1, 4, 3, 5, 6], scenes), [0, 2, 1, 4, 3, 5, 6])  # middle moved

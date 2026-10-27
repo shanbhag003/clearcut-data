@@ -5,7 +5,7 @@ name: Bot
 on:
   workflow_dispatch:
   schedule:
-    - cron: "7 13 * * *" # keep in step with PUBLISH_HOUR_UTC (13)
+    - cron: "30 7 * * *" # 1:00 PM IST; keep in step with PUBLISH_TIME_UTC (07:30)
 
 # make / bot / ideas all read-modify-write state.json, so never run two at once.
 # A queued run that gets replaced loses nothing: updates wait in the R2 inbox.
@@ -29,7 +29,7 @@ env:
   YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
   BRAND_NAME: ${{ vars.BRAND_NAME }}
   TTS_VOICE: ${{ vars.TTS_VOICE }}
-  PUBLISH_HOUR_UTC: ${{ vars.PUBLISH_HOUR_UTC }}
+  PUBLISH_TIME_UTC: ${{ vars.PUBLISH_TIME_UTC }}
 
 jobs:
   # Quick (~1 min): buttons, commands, /topic checks, publishing.
