@@ -14,12 +14,12 @@ from .recipes import RecipeResult
 from .writer import Package
 
 INSTAGRAM_LIMIT = 2200
-VERDICT_MARK = {"TRUE": "✅", "MOSTLY TRUE": "✅", "MYTH": "❌", "INCONCLUSIVE": "🤔", "TRADE-OFF": "⚖️"}
+VERDICT_MARK = {"TRUE": "✅", "MOSTLY TRUE": "✅", "MYTH": "❌", "INCONCLUSIVE": "🤔", "TRADE-OFF": "⚖️", "EXPLAINED": "📘"}
 
 
 def verdict_line(verdict: str, confidence: str) -> str:
     """"❌ MYTH · high confidence"; explainers have no confidence, only "no single right answer"."""
-    rest = f"{confidence.lower()} confidence" if confidence else "no single right answer"
+    rest = f"{confidence.lower()} confidence" if confidence else "in plain words" if verdict == "EXPLAINED" else "no single right answer"
     return f"{VERDICT_MARK.get(verdict, '•')} {verdict} · {rest}"
 
 

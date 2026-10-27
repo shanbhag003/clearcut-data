@@ -45,6 +45,62 @@ export const Icon: React.FC<{ name: string; size?: number; color?: string }> = (
           ))}
         </svg>
       );
+    case "person":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <circle cx="32" cy="22" r="11" fill={color} />
+          <path d="M12 58a20 20 0 0 1 40 0z" fill={color} />
+        </svg>
+      );
+    case "building":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <rect x="14" y="8" width="36" height="50" rx="3" fill="none" stroke={color} strokeWidth="4" />
+          {[18, 30, 42].map((y) => [22, 36].map((x) => <rect key={`${x}${y}`} x={x} y={y} width="6" height="6" fill={color} />))}
+        </svg>
+      );
+    case "money":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <rect x="6" y="18" width="52" height="30" rx="5" fill="none" stroke={color} strokeWidth="4" />
+          <circle cx="32" cy="33" r="8" fill={color} />
+        </svg>
+      );
+    case "globe":
+      return (
+        <svg viewBox="0 0 64 64" style={s} fill="none" stroke={color} strokeWidth="4">
+          <circle cx="32" cy="32" r="24" />
+          <ellipse cx="32" cy="32" rx="10" ry="24" />
+          <path d="M8 32h48M12 20h40M12 44h40" />
+        </svg>
+      );
+    case "robot":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <rect x="12" y="18" width="40" height="32" rx="8" fill="none" stroke={color} strokeWidth="4" />
+          <circle cx="24" cy="34" r="4" fill={color} /><circle cx="40" cy="34" r="4" fill={color} />
+          <rect x="30" y="6" width="4" height="12" fill={color} /><circle cx="32" cy="6" r="4" fill={color} />
+        </svg>
+      );
+    case "search":
+      return (
+        <svg viewBox="0 0 64 64" style={s} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round">
+          <circle cx="27" cy="27" r="16" /><path d="M39 39l16 16" />
+        </svg>
+      );
+    case "link":
+      return (
+        <svg viewBox="0 0 64 64" style={s} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round">
+          <path d="M28 36a10 10 0 0 0 14 0l9-9a10 10 0 0 0-14-14l-4 4" />
+          <path d="M36 28a10 10 0 0 0-14 0l-9 9a10 10 0 0 0 14 14l4-4" />
+        </svg>
+      );
+    case "spark":
+      return (
+        <svg viewBox="0 0 64 64" style={s}>
+          <path d="M32 4l6 20 20 8-20 8-6 20-6-20-20-8 20-8z" fill={color} />
+        </svg>
+      );
     default:
       return <svg viewBox="0 0 64 64" style={s}><circle cx="32" cy="32" r="20" fill={color} /></svg>;
   }

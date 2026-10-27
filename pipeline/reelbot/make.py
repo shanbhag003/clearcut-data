@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, telegram, visuals
+from . import config, director, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
@@ -38,8 +38,8 @@ def pick_topic(state: dict[str, Any], topic_id: str | None) -> dict[str, Any]:
             raise SystemExit(f"Unknown topic '{topic_id}'")
         return topics[topic_id]
     today = dt.date.today().isoformat()
-    for t in topics.values():
-        # not_before holds a topic until its facts settle (e.g. a live controversy).
+    # Higher priority first, then queue order; not_before holds a topic until its facts settle.
+    for t in sorted(topics.values(), key=lambda t: -int(t.get("priority") or 0)):
         if t["status"] == "queued" and str(t.get("not_before") or "") <= today:
             return t
     raise SystemExit("No queued topics left. Add some to topics.yaml, /topic in Telegram, or run `ideas`.")
@@ -139,7 +139,7 @@ def produce(
     package = default_package(topic, result)
     if previous:
         if not params_changed:
-            scenes = _carry_wording(scenes, previous["storyboard"]["scenes"])
+            scenes = _carry_wording(scenes, director.library_scenes(previous["storyboard"]["scenes"]))
         package = Package(**previous["package"])
     owner_feedback = list(feedback or [])
     log: list[str] = []
@@ -198,7 +198,20 @@ def produce(
         log += [f"visual fix writer: {n}" for n in notes]
         _voice(draft_id, scenes)
         storyboard["scenes"] = scenes
-    _render(storyboard, out_dir)
+
+    # The AI director swaps in animations designed for this topic; anything that fails its checks
+    # stays as the template scene. Then the full render, with this reel's components in the bundle.
+    def stills(candidate: list[dict[str, Any]]) -> Path:
+        _render(dict(storyboard, scenes=candidate), out_dir, stills_only=True)
+        return out_dir / "frames"
+
+    scenes, directed = director.direct(draft_id, scenes, topic["claim"], result.format, result.theme,
+                                       state.get("director_history", []), stills, previous, log)
+    storyboard["scenes"] = scenes
+    try:
+        _render(storyboard, out_dir)
+    finally:
+        director.cleanup()
 
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     draft = {
@@ -230,6 +243,7 @@ def produce(
         "key_numbers": result.key_numbers,
         "checks": checks,
         "storyboard": storyboard,
+        "director": directed,
     }
     return draft, out_dir
 
@@ -296,6 +310,9 @@ def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str,
         s["counter"] = max(s.get("counter", 0), number)
         saved = s.setdefault("topics", {}).setdefault(topic["id"], topic)
         saved.update(status="drafted", draft=draft_id, params=topic.get("params", {}))  # incl. any research
+        if draft.get("director", {}).get("idea"):  # so the next reels pick different ideas
+            s["director_history"] = (s.get("director_history", []) + [
+                {"draft": draft_id, "topic": topic["claim"], "idea": draft["director"]["idea"]}])[-director.HISTORY:]
 
     _save_and_send(store, draft, out_dir, notify, record)
     return draft

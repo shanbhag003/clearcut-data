@@ -26,3 +26,4 @@ brand/profile-preview.png
 .DS_Store
 Thumbs.db
 video/public/sfx/
+video/src/custom/c_*.tsx

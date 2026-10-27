@@ -20,6 +20,8 @@ SCENE_NAMES = {
     "verdict": "Verdict",
     "ledger": "Lost vs gained",
     "voices": "Who says what",
+    "point": "Explainer point",
+    "custom": "Custom animation",
     "map": "Map",
     "cards": "Cards",
     "cta": "Ending",

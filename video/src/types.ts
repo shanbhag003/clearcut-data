@@ -38,7 +38,7 @@ export type WaffleScene = SceneBase & {
   note?: string;
 };
 export type StatScene = SceneBase & { type: "stat"; headline: string; stat: Counter };
-export type Verdict = "TRUE" | "MOSTLY TRUE" | "MYTH" | "INCONCLUSIVE" | "TRADE-OFF";
+export type Verdict = "TRUE" | "MOSTLY TRUE" | "MYTH" | "INCONCLUSIVE" | "TRADE-OFF" | "EXPLAINED";
 export type Confidence = "LOW" | "MEDIUM" | "HIGH";
 export type VerdictScene = SceneBase & {
   type: "verdict";
@@ -84,7 +84,15 @@ export type Scene =
   | MapScene
   | CardsScene
   | LedgerScene
-  | VoicesScene;
+  | VoicesScene
+  | PointScene
+  | CustomScene;
+
+/** EXPLAINED: one plain-language point, with the site it was checked on. */
+export type PointScene = SceneBase & { type: "point"; kicker: string; headline: string; body: string; icon: string; source: string };
+/** AI director: a component written for this reel (video/src/custom/), drawing `fallback`'s data.
+ * If the component is missing or throws, `fallback` is shown instead. */
+export type CustomScene = SceneBase & { type: "custom"; component: string; fallback: Exclude<Scene, CustomScene> };
 
 /** EXPLAINED: what a decision costs vs what it buys. */
 export type LedgerScene = SceneBase & { type: "ledger"; headline: string; lostLabel: string; gainedLabel: string; lost: Counter[]; gained: Counter[] };

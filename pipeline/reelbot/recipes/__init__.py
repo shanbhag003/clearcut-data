@@ -60,4 +60,4 @@ def run_recipe(name: str, params: dict[str, Any]) -> RecipeResult:
     return _REGISTRY[name](params)
 
 
-from . import climate_then_now, sourced_claim, tradeoff, weather_days  # noqa: E402,F401  (register themselves)
+from . import climate_then_now, explainer, sourced_claim, tradeoff, weather_days  # noqa: E402,F401  (register themselves)

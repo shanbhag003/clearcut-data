@@ -3,7 +3,8 @@ import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Content, counterText, Headline, Mono } from "../components/common";
 import { colors, fonts } from "../theme";
-import type { Counter, LedgerScene, VoicesScene } from "../types";
+import type { Counter, LedgerScene, PointScene, VoicesScene } from "../types";
+import { Icon } from "./rich";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ease = (p: number) => 1 - Math.pow(1 - p, 3);
@@ -100,6 +101,33 @@ export const Voices: React.FC<{ scene: VoicesScene }> = ({ scene }) => {
           );
         })}
       </div>
+    </Content>
+  );
+};
+
+/** EXPLAINED: one point. The icon pops in, the sentence reveals word by word. */
+export const Point: React.FC<{ scene: PointScene }> = ({ scene }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const pop = spring({ frame: frame - 4, fps, config: { damping: 10, mass: 0.7 } });
+  const words = scene.body.split(" ");
+  const shown = interpolate(frame, [14, 14 + words.length * 2.2], [0, words.length], clamp);
+  return (
+    <Content justify="center">
+      <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
+        <div style={{ transform: `scale(${pop}) rotate(${(1 - pop) * -30}deg)`, background: colors.panel, borderRadius: 28,
+          padding: 22, border: `3px solid var(--accent)` }}>
+          <Icon name={scene.icon} size={96} />
+        </div>
+        <Mono size={34} color={colors.accent} style={{ letterSpacing: 4 }}>{scene.kicker}</Mono>
+      </div>
+      <Headline text={scene.headline} size={96} delay={6} />
+      <div style={{ fontFamily: fonts.display, fontWeight: 500, fontSize: 54, lineHeight: 1.25, color: colors.ink }}>
+        {words.map((w, i) => (
+          <span key={i} style={{ opacity: ease(Math.max(0, Math.min(1, shown - i))) }}>{w} </span>
+        ))}
+      </div>
+      {scene.source ? <Mono size={26} color={colors.muted}>CHECKED ON {scene.source}</Mono> : null}
     </Content>
   );
 };

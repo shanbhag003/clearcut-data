@@ -19,6 +19,16 @@
     claim: The Great Wall of China is visible from space
     hook: Can you see the *Great Wall* from space?
 
+# EXPLAINED, made next (priority). The research is reused from the 27 Oct trial render.
+- id: parag-agrawal-parallel
+  recipe: explainer
+  priority: 1
+  claim: Who is Parag Agrawal, and what is Parallel Web Systems, the company he built?
+  params:
+    claim: Who is Parag Agrawal, and what is Parallel Web Systems, the company he built?
+    hook: Who is *Parag Agrawal*, and what is he building now?
+    brief: "Explain simply: his background (IIT Bombay, Stanford PhD, Twitter CTO then CEO until Elon Musk's takeover), then what Parallel Web Systems does (web search and research APIs built for AI agents), why it matters, and what it has raised."
+
 # EXPLAINED. Held until the facts settle: the reported inauguration is 3 November and sources still
 # disagree on the forest clearance stage. Research runs on the day it's made, not before.
 - id: bhimashankar-hydro-tradeoff

@@ -197,6 +197,36 @@ class Explained(unittest.TestCase):
                             "now": {"id": "now", "status": "queued"}}}
         self.assertEqual(pick_topic(state, None)["id"], "now")
         self.assertEqual(pick_topic(state, "later")["id"], "later")  # asking for it by name still works
+        state["topics"]["urgent"] = {"id": "urgent", "status": "queued", "priority": 1}
+        self.assertEqual(pick_topic(state, None)["id"], "urgent")  # priority jumps the queue
+
+
+class Director(unittest.TestCase):
+    def test_code_check_blocks_imports_typed_numbers_and_network(self):
+        from reelbot.director import check_code
+
+        good = 'import React from "react";\nimport { interpolate } from "remotion";\n' \
+               'export const Scene = ({ data }) => frame > 30 && <div>{d.headline}</div>;'
+        self.assertEqual(check_code(good), [])
+        self.assertTrue(check_code(good.replace("{d.headline}", "45 days")))  # a number typed into the text
+        self.assertTrue(check_code(good + '\nimport x from "lodash";'))
+        self.assertTrue(check_code(good + "\nfetch('https://x');"))
+        self.assertTrue(check_code(good.replace("export const Scene", "export const Other")))
+
+    def test_committed_registry_is_the_empty_one(self):
+        from reelbot import config, director
+
+        self.assertEqual((config.VIDEO_DIR / "src" / "custom" / "index.ts").read_text(encoding="utf-8"), director.EMPTY_REGISTRY)
+
+    def test_custom_scenes_unwrap_to_their_template(self):
+        from reelbot.director import _key, _swap, library_scenes
+
+        scenes = [{"type": "hook", "narration": "a"}, {"type": "bars", "narration": "b", "bars": [], "audio": "x.wav", "durationInFrames": 90}]
+        swapped = _swap(scenes, [{"scene": 1, "name": "c_h1_1"}])
+        self.assertEqual(swapped[1]["type"], "custom")
+        self.assertEqual(swapped[1]["durationInFrames"], 90)
+        self.assertEqual(library_scenes(swapped)[1]["type"], "bars")
+        self.assertEqual(_key(scenes + [{"type": "bars"}], 2), "bars#1")
 
 
 class ImageBudget(unittest.TestCase):

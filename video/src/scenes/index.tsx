@@ -16,7 +16,8 @@ import type {
 import { Content, counterText, formatNumber, Headline, Mono, useEnter } from "../components/common";
 import { BarsColumns, Calendar, CountersGrid, StatRing, Stripes } from "./extra";
 import { Cards, IllustratedHook, MapView } from "./rich";
-import { Ledger, Voices } from "./explained";
+import { Ledger, Point, Voices } from "./explained";
+import { CustomView } from "./custom";
 
 const Hook: React.FC<{ scene: HookScene }> = ({ scene }) => {
   const k = useEnter(0);
@@ -176,6 +177,7 @@ const verdictColor: Record<Verdict, string> = {
   MYTH: colors.false,
   INCONCLUSIVE: colors.unsure,
   "TRADE-OFF": colors.unsure,
+  EXPLAINED: colors.accent,
 };
 const confidenceLevel: Record<Confidence, number> = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 
@@ -208,7 +210,7 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
       </div>
       <div style={{ opacity: rest, display: "flex", flexDirection: "column", gap: 40 }}>
         <Headline text={scene.headline} size={66} delay={24} />
-        {scene.verdict === "TRADE-OFF" ? null : <div>
+        {scene.verdict === "TRADE-OFF" || scene.verdict === "EXPLAINED" ? null : <div>
           <Mono size={30}>CONFIDENCE · {scene.confidence}</Mono>
           <div style={{ display: "flex", gap: 12, marginTop: 14 }}>
             {[1, 2, 3].map((n) => (
@@ -271,5 +273,9 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
       return <Ledger scene={scene} />;
     case "voices":
       return <Voices scene={scene} />;
+    case "point":
+      return <Point scene={scene} />;
+    case "custom":
+      return <CustomView scene={scene} />;
   }
 };
