@@ -8,6 +8,7 @@ number is still a verified fact or a formula over facts.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlparse
 
@@ -51,6 +52,12 @@ Return JSON only:
 QUOTE_CHARS = 150
 
 
+def _speaker(who: Any) -> str:
+    """"Local residents (as reported)" -> "Local residents": no asides, whole words, at most 30 characters."""
+    name = re.sub(r"\s*\(.*?(\)|$)", "", str(who)).strip()
+    return _short(name, 30) if len(name) > 30 else name
+
+
 def _voice_checks(r: dict[str, Any]) -> list[dict[str, Any]]:
     """Each side's quote, checked word for word on its page."""
     out = []
@@ -61,12 +68,14 @@ def _voice_checks(r: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _clip(quote: str) -> str:
+def _clip(quote: str, limit: int = QUOTE_CHARS) -> str:
     """Long quotes are cut at a word with an ellipsis, so what's shown is still word for word."""
     q = " ".join(str(quote).split())
-    if len(q) <= QUOTE_CHARS:
+    if q[:1].islower():  # starts mid-sentence: show it's an excerpt
+        q = "…" + q
+    if len(q) <= limit:
         return q
-    return q[:QUOTE_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return q[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 @recipe(
@@ -91,9 +100,19 @@ def tradeoff(params: dict[str, Any]) -> RecipeResult:
         retry = _research(question, (params.get("brief", "") + " " + fix).strip(), RESEARCH_PROMPT)
         params["research_retried"] = True
         facts2, checks2 = _verified(retry)
-        voice_checks2 = _voice_checks(retry)
-        if len(facts2) + sum(c["ok"] for c in voice_checks2) > len(facts) + sum(c["ok"] for c in voice_checks):
-            params["research"], r, facts, checks, voice_checks = retry, retry, facts2, checks2, voice_checks2
+        # Merge, don't replace: the facts (and the chart built on them) come from whichever research
+        # verified more of them; the quotes are every verified quote from both, one per speaker.
+        base = retry if len(facts2) > len(facts) else r
+        quotes, seen = [], set()
+        for research in (r, retry):
+            for v, c in zip(research.get("voices", [])[:4], _voice_checks(research)):
+                if c["ok"] and str(v.get("who", "")).upper() not in seen:
+                    seen.add(str(v.get("who", "")).upper())
+                    quotes.append(v)
+        merged = {**base, "voices": quotes}
+        params["research"], r = merged, merged
+        facts, checks = (facts2, checks2) if base is retry else (facts, checks)
+        voice_checks = _voice_checks(r)
     values: dict[str, float] = {k: float(v["value"]) for k, v in facts.items()}
     calcs = {}
     for c in r.get("calculations", []):
@@ -123,12 +142,17 @@ def tradeoff(params: dict[str, Any]) -> RecipeResult:
     voices = []
     for v, c in zip(r.get("voices", [])[:4], voice_checks):
         if c["ok"]:
-            voices.append({"who": str(v["who"]).upper()[:28], "name": str(v["who"])[:40], "side": v.get("side", "for"), "says": _clip(v["quote"]),
+            voices.append({"who": _speaker(v["who"]).upper(), "name": _speaker(v["who"]), "side": v.get("side", "for"), "says": _clip(v["quote"]),
                            "source": urlparse(v["url"]).netloc.removeprefix("www.").upper(), "url": v["url"]})
     # Both sides or neither: one side quoted alone would tilt the video.
     if not ({v["side"] for v in voices} >= {"for", "against"}):
         voices = []
-    voices = sorted(voices, key=lambda v: v["side"] != "for")[:3]
+    # Equal numbers from each side (up to two each), "for" first; four cards get shorter quotes.
+    per_side = min(2, sum(v["side"] == "for" for v in voices), sum(v["side"] == "against" for v in voices))
+    voices = [v for v in voices if v["side"] == "for"][:per_side] + [v for v in voices if v["side"] == "against"][:per_side]
+    if len(voices) > 2:
+        for v in voices:
+            v["says"] = _clip(v["says"].rstrip("…"), 100)
     quote_sources = {f"{v['name']} quote: {v.pop('url')}" for v in voices}
     names = {v["who"]: v.pop("name") for v in voices}  # "Rohit Pawar, NCP-SP", not .title()'s "Ncp-Sp"
 
