@@ -87,8 +87,25 @@ class Guardrails(unittest.TestCase):
                          key_numbers=["A: 1%"], method=["step one"], limitations=["limit one"])
         c = build_caption(r, Package("Question?", ["#a", "#b", "#c"]), "TESTED #001")
         for part in ("Question?", "❌ MYTH · high confidence", "How we checked\n→ step one", "Limits\n→ limit one",
-                     "Source: Source A", "#a #b #c"):
+                     "Sources: Source A", "#a #b #c"):
             self.assertIn(part, c)
+
+    def test_long_captions_drop_whole_lines_never_the_end(self):
+        url = "https://example.org/" + "long-article-path/" * 8
+        r = RecipeResult(scenes=[], facts={}, sources=[f"Fact {i}: {url}{i}" for i in range(12)], verdict="TRADE-OFF",
+                         confidence="", summary="", key_numbers=["Lost: 233 ha"],
+                         method=["Forest per MW = forest_ha / capacity_mw → 0.078 ha/MW"]
+                         + [f"Step {i}: a fairly long line explaining one check in plain words, number {i}" for i in range(40)],
+                         limitations=["limit one"])
+        pkg = Package("Question?", ["#a", "#b"])
+        ig = build_caption(r, pkg, "EXPLAINED #001")
+        self.assertLessEqual(len(ig), 2200)
+        self.assertTrue(ig.endswith("#a #b"))  # label and hashtags always survive
+        self.assertIn("Sources: example.org", ig)  # site names on Instagram, not 150-character links
+        self.assertNotIn("https://", ig)
+        yt = build_caption(r, pkg, "EXPLAINED #001", full_links=True)
+        self.assertIn(url + "0", yt)  # YouTube keeps the full links
+        self.assertIn("Forest per MW: 0.078 ha/MW (calculated)", yt)  # no code in the caption
 
     def test_youtube_text_has_no_angle_brackets(self):
         from reelbot.publish import _youtube_safe

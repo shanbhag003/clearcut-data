@@ -7,7 +7,9 @@ Instagram and YouTube both keep the line breaks.
 
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import urlparse
 
 from . import config
 from .recipes import RecipeResult
@@ -23,25 +25,53 @@ def verdict_line(verdict: str, confidence: str) -> str:
     return f"{VERDICT_MARK.get(verdict, '•')} {verdict} · {rest}"
 
 
-def build_caption(result: RecipeResult, package: Package, label: str) -> str:
+YOUTUBE_LIMIT = 4900
+_URL = re.compile(r"https?://\S+")
+_FORMULA = re.compile(r"^(.+?) = [^→]+ → (.+)$")  # "Forest per MW = a / b → 0.078 ha/MW"
+
+
+def _sources(sources: list[str], full_links: bool) -> str:
+    """Instagram: site names (links can't be clicked there, and long ones ate the caption). YouTube: full links."""
+    out: list[str] = []
+    for s in sources:
+        m = _URL.search(s)
+        item = (m.group(0) if full_links else urlparse(m.group(0)).netloc.removeprefix("www.")) if m else s
+        if item not in out:
+            out.append(item)
+    return ("Sources:\n" + "\n".join(out)) if full_links else ("Sources: " + ", ".join(out))
+
+
+def build_caption(result: RecipeResult, package: Package, label: str, full_links: bool = False) -> str:
+    """Never cut mid-line: if it's too long, the last "How we checked" lines go first, then the last
+    limits. The verdict, sources, AI note, label and hashtags always fit."""
+    limit = YOUTUBE_LIMIT if full_links else INSTAGRAM_LIMIT
+    method = [_FORMULA.sub(r"\1: \2 (calculated)", m) for m in result.method]
+    limits = list(result.limitations)
+
     def section(title: str, lines: list[str]) -> str:
         return title + "\n" + "\n".join(f"→ {line}" for line in lines) if lines else ""
 
-    verdict = verdict_line(result.verdict, result.confidence)
-    parts = [
-        package.opening,
-        "\n".join([verdict, *result.key_numbers]),
-        section("How we checked", result.method),
-        section("Limits", result.limitations),
-        "Source: " + "; ".join(result.sources),
-        "All numbers are computed from the data, not by AI. AI voiceover.\nSpot a mistake? Tell us in the comments 👇",
-        f"{label} · {config.BRAND}",
-        " ".join(package.hashtags),
-    ]
-    caption = "\n\n".join(p for p in parts if p)
-    if len(caption) > INSTAGRAM_LIMIT:  # drop the limits section before anything else
-        caption = "\n\n".join(p for p in parts if p and not p.startswith("Limits"))
-    return caption[:INSTAGRAM_LIMIT]
+    def assemble() -> str:
+        parts = [
+            package.opening,
+            "\n".join([verdict_line(result.verdict, result.confidence), *result.key_numbers]),
+            section("How we checked", method),
+            section("Limits", limits),
+            _sources(result.sources, full_links),
+            "All numbers are computed from the data, not by AI. AI voiceover.\nSpot a mistake? Tell us in the comments 👇",
+            f"{label} · {config.BRAND}",
+            " ".join(package.hashtags),
+        ]
+        return "\n\n".join(p for p in parts if p)
+
+    caption = assemble()
+    while len(caption) > limit and len(method) > 2:
+        method.pop()
+        caption = assemble()
+    while len(caption) > limit and limits:
+        limits.pop()
+        caption = assemble()
+    return caption
 
 
 def youtube_title(topic: dict[str, Any]) -> str:

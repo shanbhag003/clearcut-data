@@ -238,6 +238,7 @@ def produce(
         "params": topic.get("params", {}),
         "package": asdict(package),
         "caption": build_caption(result, package, label),
+        "caption_youtube": build_caption(result, package, label, full_links=True),
         "verdict": result.verdict,
         "confidence": result.confidence,
         "facts": result.facts,
@@ -413,7 +414,8 @@ def send_preview(draft: dict[str, Any], out_dir: Path) -> None:
     did = draft["id"]
     telegram.send_photo(out_dir / "cover.jpg", "Cover (what shows on your profile grid)")
     telegram.send_video(out_dir / "reel.mp4", f"{draft['label']} · {did} v{draft['version']}\n{draft['title']}")
-    telegram.send_message("📝 <b>Caption</b> (exactly as it will be posted)\n\n" + telegram.esc(draft["caption"]), parse_mode="HTML")
+    telegram.send_message("📝 <b>Caption</b> (exactly as it will be posted on Instagram; YouTube gets the same "
+                          "with the full source links)\n\n" + telegram.esc(draft["caption"]), parse_mode="HTML")
     telegram.send_message(
         review_message(draft),
         telegram.buttons(

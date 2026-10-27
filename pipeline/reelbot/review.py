@@ -38,7 +38,7 @@ def _publish(store, state: dict[str, Any], draft: dict[str, Any]) -> None:
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 local = store.get_file(video, Path(tmp) / "reel.mp4")
-                results["youtube"] = publish.publish_youtube(local, draft["title"], draft["caption"])
+                results["youtube"] = publish.publish_youtube(local, draft["title"], draft.get("caption_youtube") or draft["caption"])
         except Exception as e:
             errors.append(f"YouTube: {e}")
 
