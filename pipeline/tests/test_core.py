@@ -182,7 +182,9 @@ class Explained(unittest.TestCase):
         self.assertTrue(sc.verify_quote(url, "will support grid stability as the share of solar energy rises")[0])
         self.assertFalse(sc.verify_quote(url, "will destroy the forest corridor for ever and the share of solar")[0])
         long = "word " * 60
-        self.assertTrue(_clip(long).endswith("…") and long.startswith(_clip(long).rstrip("…")))
+        self.assertTrue(_clip(long).endswith("…") and long.startswith(_clip(long).strip("…")))
+        self.assertEqual(_clip("depended on coal at night"), "…depended on coal at night")  # an excerpt says so
+        self.assertEqual(_clip("Sahyadris must be protected."), "Sahyadris must be protected.")
 
     def test_trade_off_has_no_confidence_line(self):
         from reelbot.caption import verdict_line
