@@ -25,6 +25,8 @@ const SFX: Record<string, (scene: Scene) => [number, string, number][]> = {
   map: () => [[40, "pop", 0.6]],
   stat: () => [[48, "pop", 0.5]],
   verdict: () => [[8, "thud", 0.8]],
+  ledger: (s) => ("lost" in s ? [...s.lost, ...s.gained] : []).map((_, i) => [14 + i * 14, "tick", 0.5]),
+  voices: (s) => ("voices" in s ? s.voices : []).map((_, i) => [10 + i * 22, "pop", 0.45]),
 };
 
 const SceneShell: React.FC<{ scene: Scene; frames: number; index: number; sfx: boolean }> = ({ scene, frames, index, sfx }) => {

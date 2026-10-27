@@ -81,14 +81,14 @@ def safe_eval(formula: str, names: dict[str, float]) -> float:
     return ev(ast.parse(formula, mode="eval"))
 
 
-def _research(claim: str, brief: str) -> dict[str, Any]:
+def _research(claim: str, brief: str, prompt: str = RESEARCH_PROMPT) -> dict[str, Any]:
     exe = shutil.which("claude")
     if not exe:
         raise RuntimeError("Claude Code CLI not installed")
     proc = subprocess.run(
         [exe, "-p", "--output-format", "json", "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
          "--no-session-persistence", "--model", config.CLAUDE_MODEL],
-        input=RESEARCH_PROMPT.format(claim=claim, brief=f"Guidance: {brief}" if brief else ""),
+        input=prompt.format(claim=claim, brief=f"Guidance: {brief}" if brief else ""),
         capture_output=True, text=True, encoding="utf-8", timeout=600,
     )
     out = json.loads(proc.stdout)
@@ -145,7 +145,16 @@ def verify_fact(fact: dict[str, Any]) -> tuple[bool, str]:
     words = _words(_normalise(str(fact.get("quote", ""))))
     value = float(fact["value"])
     shown = {f"{value:g}", f"{value:,.0f}", f"{value:.0f}", f"{value:.1f}", f"{value:,g}"}
-    hits = [i for i, w in enumerate(words) if any(w.strip(".,").replace(",", "") == x.replace(",", "") for x in shown)]
+    def same(w: str) -> bool:  # "4.80" on the page is the fact 4.8
+        w = w.strip(".,%").replace(",", "")
+        if any(w == x.replace(",", "") for x in shown):
+            return True
+        try:
+            return math.isclose(float(w), value, rel_tol=1e-9)
+        except ValueError:
+            return False
+
+    hits = [i for i, w in enumerate(words) if same(w)]
     if not hits:
         return False, f"the number {value:g} isn't in the quote"
     for i in hits:
@@ -157,11 +166,27 @@ def verify_fact(fact: dict[str, Any]) -> tuple[bool, str]:
     return False, "quote not found on the page"
 
 
+def verify_quote(url: str, quote: str) -> tuple[bool, str]:
+    """A statement (no number needed): some WINDOW consecutive words of it must be on the page."""
+    try:
+        page = " ".join(_words(_page_text(url)))
+    except Exception as e:
+        return False, f"page didn't load ({str(e)[:60]})"
+    words = _words(_normalise(quote))
+    if len(words) < WINDOW:
+        return (" ".join(words) in page, "verified") if words else (False, "empty quote")
+    hits = sum(" ".join(words[i:i + WINDOW]) in page for i in range(len(words) - WINDOW + 1))
+    # Most of the quote must match, not just one stock phrase from it.
+    if hits >= max(1, (len(words) - WINDOW + 1) * 0.6):
+        return True, "verified"
+    return False, "quote not found on the page"
+
+
 def _fmt(value: float) -> str:
     return f"{value:,.0f}" if abs(value) >= 100 else f"{value:.1f}" if abs(value) >= 1 else f"{value:.2g}"
 
 
-def _short(label: str, limit: int = 18) -> str:
+def _short(label: str, limit: int = 24) -> str:
     """Bar labels: whole words only, never a cut-off word like EYE'S LIMI."""
     out = ""
     for word in str(label).split():
@@ -169,6 +194,18 @@ def _short(label: str, limit: int = 18) -> str:
             break
         out = f"{out} {word}".strip()
     return out or str(label)[:limit]
+
+
+def _domains(urls: Any, limit: int = 60) -> str:
+    """Source sites for the verdict card: whole names only, "+2 MORE" when they don't fit."""
+    names = sorted({urlparse(u).netloc.removeprefix("www.").upper() for u in urls})
+    shown: list[str] = []
+    for n in names:
+        if len(", ".join([*shown, n])) > limit and shown:
+            break
+        shown.append(n)
+    more = len(names) - len(shown)
+    return ", ".join(shown) + (f" +{more} MORE" if more else "")
 
 
 def _stat_line(explain: str, value: float, suffix: str) -> str:
@@ -280,7 +317,7 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
         {"type": "verdict", "verdict": verdict, "confidence": confidence,
          "headline": "It's a *myth*." if verdict == "MYTH" else "It's *true*.",
          "sample": f"{len(facts)} SOURCED FACTS · {len(calcs)} CALCULATIONS",
-         "source": ", ".join(sorted({urlparse(f['url']).netloc.removeprefix('www.') for f in facts.values()})).upper()[:60],
+         "source": _domains(f["url"] for f in facts.values()),
          "narration": verdict_line.strip()},
         {"type": "cta", "headline": "What should we *test next?*", "subline": "COMMENT A CLAIM BELOW ↓",
          "narration": "What should we test next? Drop a claim in the comments."},

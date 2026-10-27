@@ -36,8 +36,9 @@ These recipes can test claims with real data:
 
 Prefer a data recipe (weather, climate) when it genuinely tests the claim. Otherwise use "sourced_claim"
 for anything published facts plus simple maths can settle (sizes, distances, speeds, physics, history with
-numbers), with params {{"claim": "...", "hook": "..."}}. Only opinions, predictions, or claims needing
-private or non-public data cannot be tested.
+numbers), with params {{"claim": "...", "hook": "..."}}. For a contested decision with real costs on both sides
+(a dam, a project clearing forest, a new airport), use "tradeoff" with the same params: it explains, it never
+picks a side. Only opinions, predictions, or claims needing private or non-public data cannot be tested.
 If a recipe can test it, return:
 {{"recipe": "<name>", "id": "kebab-case-id", "claim": "the claim as a clean question",
   "params": {{...exactly the recipe's params..., "hook": "short headline with the key phrase in *asterisks*, ending in ?"}}}}

@@ -14,14 +14,20 @@ from .recipes import RecipeResult
 from .writer import Package
 
 INSTAGRAM_LIMIT = 2200
-VERDICT_MARK = {"TRUE": "✅", "MOSTLY TRUE": "✅", "MYTH": "❌", "INCONCLUSIVE": "🤔"}
+VERDICT_MARK = {"TRUE": "✅", "MOSTLY TRUE": "✅", "MYTH": "❌", "INCONCLUSIVE": "🤔", "TRADE-OFF": "⚖️"}
+
+
+def verdict_line(verdict: str, confidence: str) -> str:
+    """"❌ MYTH · high confidence"; explainers have no confidence, only "no single right answer"."""
+    rest = f"{confidence.lower()} confidence" if confidence else "no single right answer"
+    return f"{VERDICT_MARK.get(verdict, '•')} {verdict} · {rest}"
 
 
 def build_caption(result: RecipeResult, package: Package, label: str) -> str:
     def section(title: str, lines: list[str]) -> str:
         return title + "\n" + "\n".join(f"→ {line}" for line in lines) if lines else ""
 
-    verdict = f"{VERDICT_MARK.get(result.verdict, '•')} {result.verdict} · {result.confidence.lower()} confidence"
+    verdict = verdict_line(result.verdict, result.confidence)
     parts = [
         package.opening,
         "\n".join([verdict, *result.key_numbers]),

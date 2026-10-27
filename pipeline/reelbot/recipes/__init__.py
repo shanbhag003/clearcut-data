@@ -26,7 +26,7 @@ class RecipeResult:
     # can be defended line by line. Short lines: they are read on a phone.
     method: list[str] = field(default_factory=list)
     limitations: list[str] = field(default_factory=list)
-    # Corner label: TESTED for claim checks, EXPLAINED for explainers (coming next).
+    # Corner label: TESTED for claim checks, EXPLAINED for explainers (numbered separately).
     format: str = "TESTED"
     # Accent colour for the video: lime | heat | rain | ice | money (see video/src/theme.ts).
     theme: str = "lime"
@@ -60,4 +60,4 @@ def run_recipe(name: str, params: dict[str, Any]) -> RecipeResult:
     return _REGISTRY[name](params)
 
 
-from . import climate_then_now, sourced_claim, weather_days  # noqa: E402,F401  (register themselves)
+from . import climate_then_now, sourced_claim, tradeoff, weather_days  # noqa: E402,F401  (register themselves)

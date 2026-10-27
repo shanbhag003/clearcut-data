@@ -130,6 +130,8 @@ class SourcedClaims(unittest.TestCase):
         fact = {"value": 6, "url": url, "quote": "and 6 m (19 ft 8 in) across the bottom, narrowing up to 5 m"}
         self.assertTrue(sc.verify_fact(fact)[0])
         self.assertFalse(sc.verify_fact({**fact, "value": 7})[0])  # number not in the quote
+        sc._page_cache[url + "/t"] = sc._normalise("The tariff is equivalent to INR 4.80/kWh on the basis of a single daily cycle.")
+        self.assertTrue(sc.verify_fact({"value": 4.8, "url": url + "/t", "quote": "equivalent to INR 4.80/kWh on the basis of"})[0])
         self.assertFalse(sc.verify_fact({**fact, "quote": "it is 6 m wide at every point along its length"})[0])  # not on the page
 
     def test_locked_lines_use_only_on_screen_numbers(self):
@@ -152,6 +154,33 @@ class SourcedClaims(unittest.TestCase):
         raw["values"]["r"] = 1.0
         with self.assertRaises(RecountMismatch):
             _recount_sourced(raw)
+
+
+class Explained(unittest.TestCase):
+    def test_quotes_must_be_on_the_page_and_clips_stay_verbatim(self):
+        from reelbot.recipes import sourced_claim as sc
+        from reelbot.recipes.tradeoff import _clip
+
+        url = "https://example.org/project"
+        sc._page_cache[url] = sc._normalise("The project will support grid stability as the share of solar energy rises.")
+        self.assertTrue(sc.verify_quote(url, "will support grid stability as the share of solar energy rises")[0])
+        self.assertFalse(sc.verify_quote(url, "will destroy the forest corridor for ever and the share of solar")[0])
+        long = "word " * 60
+        self.assertTrue(_clip(long).endswith("…") and long.startswith(_clip(long).rstrip("…")))
+
+    def test_trade_off_has_no_confidence_line(self):
+        from reelbot.caption import verdict_line
+
+        self.assertEqual(verdict_line("TRADE-OFF", ""), "⚖️ TRADE-OFF · no single right answer")
+        self.assertEqual(verdict_line("MYTH", "HIGH"), "❌ MYTH · high confidence")
+
+    def test_topics_wait_for_their_start_date(self):
+        from reelbot.make import pick_topic
+
+        state = {"topics": {"later": {"id": "later", "status": "queued", "not_before": "2999-01-01"},
+                            "now": {"id": "now", "status": "queued"}}}
+        self.assertEqual(pick_topic(state, None)["id"], "now")
+        self.assertEqual(pick_topic(state, "later")["id"], "later")  # asking for it by name still works
 
 
 class SharedState(unittest.TestCase):

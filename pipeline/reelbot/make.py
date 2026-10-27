@@ -37,8 +37,10 @@ def pick_topic(state: dict[str, Any], topic_id: str | None) -> dict[str, Any]:
         if topic_id not in topics:
             raise SystemExit(f"Unknown topic '{topic_id}'")
         return topics[topic_id]
+    today = dt.date.today().isoformat()
     for t in topics.values():
-        if t["status"] == "queued":
+        # not_before holds a topic until its facts settle (e.g. a live controversy).
+        if t["status"] == "queued" and str(t.get("not_before") or "") <= today:
             return t
     raise SystemExit("No queued topics left. Add some to topics.yaml, /topic in Telegram, or run `ideas`.")
 
@@ -47,7 +49,9 @@ def _label(state: dict[str, Any], result: RecipeResult, draft: dict[str, Any] | 
     """Public numbering counts published reels only, so dropped drafts leave no gaps."""
     if draft and draft.get("label"):
         return draft["label"]
-    published = sum(1 for s in state.get("drafts", {}).values() if s == "published")
+    store = get_store()
+    published = sum(1 for did, s in state.get("drafts", {}).items() if s == "published"
+                    and str((store.get_json(draft_key(did)) or {}).get("label", "TESTED")).startswith(result.format))
     return f"{result.format} #{published + 1:03d}"
 
 

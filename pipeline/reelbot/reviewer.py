@@ -25,6 +25,8 @@ BLOCKER (must be fixed before a human sees it):
 2. A number is used in the wrong context (e.g. one group's rate attributed to the other group).
 3. The verdict or tone overstates the evidence (sounds certain when confidence is LOW, calls a
    non-significant gap "proof", or says two groups are "the same").
+   For a TRADE-OFF (an explainer), taking a side is a blocker: calling one side right, wrong, greedy or
+   reckless, or describing only one side's costs.
 
 SUGGESTION (worth improving, but not wrong):
 4. The hook is weak, the story does not flow, or wording is inconsistent.
@@ -126,7 +128,7 @@ def review_text(
             TEXT_PROMPT.format(
                 facts="\n".join(f"{k}: {v}" for k, v in result.facts.items()),
                 verdict=result.verdict,
-                confidence=result.confidence,
+                confidence=result.confidence or "explainer, no",
                 method="\n".join(f"- {m}" for m in result.method),
                 followup=FOLLOWUP.format(previous="\n".join(previous_issues)) if previous_issues else "",
                 draft=json.dumps(draft, indent=1, ensure_ascii=False),

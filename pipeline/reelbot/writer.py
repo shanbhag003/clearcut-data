@@ -116,7 +116,7 @@ def write(
                 feedback=fb,
                 facts="\n".join(f"{k}: {v}" for k, v in result.facts.items()),
                 verdict=result.verdict,
-                confidence=result.confidence,
+                confidence=result.confidence or "explainer, no",
                 draft=json.dumps(draft, indent=1, ensure_ascii=False),
                 n=len(scenes),
             )

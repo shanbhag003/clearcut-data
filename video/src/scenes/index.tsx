@@ -16,6 +16,7 @@ import type {
 import { Content, counterText, formatNumber, Headline, Mono, useEnter } from "../components/common";
 import { BarsColumns, Calendar, CountersGrid, StatRing, Stripes } from "./extra";
 import { Cards, IllustratedHook, MapView } from "./rich";
+import { Ledger, Voices } from "./explained";
 
 const Hook: React.FC<{ scene: HookScene }> = ({ scene }) => {
   const k = useEnter(0);
@@ -57,6 +58,7 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const max = Math.max(...scene.bars.map((b) => b.value)) || 1;
   const few = scene.bars.length <= 3; // two or three bars: make them big so the chart fills the scene
+  const span = scene.unit.length > 4 ? 56 : 72; // leave room for long units like "INR/kWh" on one line
   return (
     <Content>
       <Headline text={scene.headline} />
@@ -72,13 +74,14 @@ const Bars: React.FC<{ scene: BarsScene }> = ({ scene }) => {
                 {bar.label}
               </Mono>
               <div style={{ flex: 1, height: few ? 120 : 70, display: "flex", alignItems: "center" }}>
-                <div style={{ width: `${Math.max((bar.value / max) * 72, 1.5) * eased}%`, height: "100%", background: color, borderRadius: 8 }} />
+                <div style={{ width: `${Math.max((bar.value / max) * span, 1.5) * eased}%`, height: "100%", background: color, borderRadius: 8 }} />
                 <span
                   style={{
                     marginLeft: 18,
                     fontFamily: fonts.display,
                     fontWeight: 700,
                     fontSize: 46,
+                    whiteSpace: "nowrap",
                     color: bar.highlight ? colors.accent : colors.ink,
                   }}
                 >
@@ -172,6 +175,7 @@ const verdictColor: Record<Verdict, string> = {
   "MOSTLY TRUE": colors.accent,
   MYTH: colors.false,
   INCONCLUSIVE: colors.unsure,
+  "TRADE-OFF": colors.unsure,
 };
 const confidenceLevel: Record<Confidence, number> = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 
@@ -184,7 +188,7 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
   const level = confidenceLevel[scene.confidence];
   return (
     <Content justify="center">
-      <Mono size={34} style={{ letterSpacing: 4 }}>VERDICT</Mono>
+      <Mono size={34} style={{ letterSpacing: 4 }}>{scene.kicker ?? "VERDICT"}</Mono>
       <div
         style={{
           alignSelf: "flex-start",
@@ -193,7 +197,7 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
           padding: "18px 40px",
           fontFamily: fonts.display,
           fontWeight: 700,
-          fontSize: scene.verdict.length > 6 ? 120 : 170,
+          fontSize: scene.verdict.length > 8 ? 112 : scene.verdict.length > 6 ? 120 : 170,
           letterSpacing: -4,
           color,
           opacity: Math.min(1, stamp * 2),
@@ -204,14 +208,14 @@ const VerdictCard: React.FC<{ scene: VerdictScene }> = ({ scene }) => {
       </div>
       <div style={{ opacity: rest, display: "flex", flexDirection: "column", gap: 40 }}>
         <Headline text={scene.headline} size={66} delay={24} />
-        <div>
+        {scene.verdict === "TRADE-OFF" ? null : <div>
           <Mono size={30}>CONFIDENCE · {scene.confidence}</Mono>
           <div style={{ display: "flex", gap: 12, marginTop: 14 }}>
             {[1, 2, 3].map((n) => (
               <div key={n} style={{ width: 120, height: 18, borderRadius: 9, background: n <= level ? color : colors.faint }} />
             ))}
           </div>
-        </div>
+        </div>}
         <Mono size={32} color={colors.ink}>{scene.sample}</Mono>
         <Mono size={30} color={colors.ink}>SOURCE · {scene.source}</Mono>
       </div>
@@ -263,5 +267,9 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
       return <MapView scene={scene} />;
     case "cards":
       return <Cards scene={scene} />;
+    case "ledger":
+      return <Ledger scene={scene} />;
+    case "voices":
+      return <Voices scene={scene} />;
   }
 };

@@ -38,12 +38,15 @@ export type WaffleScene = SceneBase & {
   note?: string;
 };
 export type StatScene = SceneBase & { type: "stat"; headline: string; stat: Counter };
-export type Verdict = "TRUE" | "MOSTLY TRUE" | "MYTH" | "INCONCLUSIVE";
+export type Verdict = "TRUE" | "MOSTLY TRUE" | "MYTH" | "INCONCLUSIVE" | "TRADE-OFF";
 export type Confidence = "LOW" | "MEDIUM" | "HIGH";
 export type VerdictScene = SceneBase & {
   type: "verdict";
   verdict: Verdict;
+  /** Ignored for TRADE-OFF, which has no confidence meter. */
   confidence: Confidence;
+  /** Small line above the stamp; default "VERDICT". */
+  kicker?: string;
   headline: string;
   sample: string;
   source: string;
@@ -79,7 +82,18 @@ export type Scene =
   | StripesScene
   | CalendarScene
   | MapScene
-  | CardsScene;
+  | CardsScene
+  | LedgerScene
+  | VoicesScene;
+
+/** EXPLAINED: what a decision costs vs what it buys. */
+export type LedgerScene = SceneBase & { type: "ledger"; headline: string; lostLabel: string; gainedLabel: string; lost: Counter[]; gained: Counter[] };
+/** EXPLAINED: verified quotes from each side. */
+export type VoicesScene = SceneBase & {
+  type: "voices";
+  headline: string;
+  voices: { who: string; side: "for" | "against"; says: string; source: string }[];
+};
 
 /** Country outline (SVG paths in a width x height box) with the city marked. */
 export type MapScene = SceneBase & {

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .caption import VERDICT_MARK
+from .caption import verdict_line
 from .telegram import esc
 
 SCENE_NAMES = {
@@ -18,6 +18,10 @@ SCENE_NAMES = {
     "waffle": "100-day grid",
     "stat": "The gap",
     "verdict": "Verdict",
+    "ledger": "Lost vs gained",
+    "voices": "Who says what",
+    "map": "Map",
+    "cards": "Cards",
     "cta": "Ending",
 }
 
@@ -56,11 +60,10 @@ def review_message(draft: dict[str, Any]) -> str:
     blockers = station_fail + [i for i in text_items + visual_items if i.get("severity") == "blocker"]
     polish = [i for i in text_items + visual_items if i.get("severity") != "blocker"]
 
-    mark = VERDICT_MARK.get(draft["verdict"], "•")
     lines = [
         f"<b>{esc(draft['label'])} · {draft['id']} v{draft['version']}</b>",
         esc(draft["title"]),
-        f"{mark} <b>{esc(draft['verdict'])}</b> · {draft['confidence'].lower()} confidence",
+        esc(verdict_line(draft["verdict"], draft["confidence"])),
         "",
     ]
     if blockers:
