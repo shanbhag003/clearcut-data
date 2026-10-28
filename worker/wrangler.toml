@@ -13,4 +13,9 @@ bucket_name = "proof-lab-reels" # the R2 bucket kept its original name
 [ai]
 binding = "AI"
 
+# The daily clock. GitHub's own schedules start late or not at all under load (the 28 Oct 7 AM run
+# never started), so Cloudflare starts the workflows on time; GitHub's schedules stay as a backup.
+[triggers]
+crons = ["30 1 * * *", "30 7 * * *", "0 6 * * 1"] # make 7:00 IST, post 13:00 IST, ideas Monday 11:30 IST
+
 # Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET, GITHUB_TOKEN

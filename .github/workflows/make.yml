@@ -8,6 +8,10 @@ on:
       topic:
         description: Topic id from topics.yaml (blank = next queued)
         required: false
+      daily:
+        description: The daily run (skip if a draft is still waiting); set by the Cloudflare clock
+        required: false
+        default: "false"
 
 # make / poll / ideas all read-modify-write state.json, so never run two at once.
 concurrency:
@@ -66,5 +70,5 @@ jobs:
         run: python -m unittest discover -s tests -t .
         working-directory: pipeline
       # The daily run makes nothing while a draft is still waiting; a manual run always makes one.
-      - run: python -m reelbot make ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }} ${{ github.event_name == 'schedule' && '--if-free' || '' }}
+      - run: python -m reelbot make ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }} ${{ (github.event_name == 'schedule' || inputs.daily == 'true') && '--if-free' || '' }}
         working-directory: pipeline

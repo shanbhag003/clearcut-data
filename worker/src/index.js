@@ -2,7 +2,19 @@
 // The Worker only stores the update and wakes the bot workflow; all logic lives in
 // pipeline/reelbot/bot.py. Storing first means nothing is lost if a run is queued.
 
+// Cloudflare cron -> GitHub workflow (see [triggers] in wrangler.toml).
+const SCHEDULE = {
+  "30 1 * * *": ["make.yml", { daily: "true" }], // 7:00 AM IST: make the day's reel (skips if one is waiting)
+  "30 7 * * *": ["bot.yml", {}], // 1:00 PM IST: post what's approved
+  "0 6 * * 1": ["ideas.yml", {}], // Mondays: new topic ideas
+};
+
 export default {
+  async scheduled(event, env, ctx) {
+    const [workflow, inputs] = SCHEDULE[event.cron] ?? [];
+    if (workflow) ctx.waitUntil(dispatch(env, workflow, inputs));
+  },
+
   async fetch(request, env, ctx) {
     if (request.method !== "POST") return new Response("clearcut.data bot");
     if (new URL(request.url).pathname === "/illustrate") return illustrate(request, env);
@@ -52,15 +64,19 @@ function answerTap(env, id) {
   });
 }
 
-async function wakeBot(env) {
-  const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/bot.yml/dispatches`, {
+function wakeBot(env) {
+  return dispatch(env, "bot.yml", {});
+}
+
+async function dispatch(env, workflow, inputs) {
+  const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${env.GITHUB_TOKEN}`,
       accept: "application/vnd.github+json",
       "user-agent": "clearcut-bot-worker",
     },
-    body: JSON.stringify({ ref: "main" }),
+    body: JSON.stringify({ ref: "main", inputs }),
   });
-  if (!r.ok) console.log("dispatch failed", r.status, await r.text());
+  if (!r.ok) console.log("dispatch failed", workflow, r.status, await r.text());
 }
