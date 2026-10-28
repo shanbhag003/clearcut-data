@@ -40,6 +40,16 @@
     hook: What is *Parallel Web Systems*, and why do AI agents need it?
     brief: "The company is the focus, explained for a curious 15-year-old: the problem (AI agents need to read the web, but the web is built for people), what Parallel sells (search, extract and deep research APIs for agents, its own web index), how it works in simple steps, who uses it and what it has raised. Its founder, Parag Agrawal (former Twitter CEO), gets only one point."
 
+# TESTED, made 29 Oct. Research checked and saved on 28 Oct (all facts and the Einstein-archive quote verified).
+- id: einstein-ten-percent-brain
+  recipe: sourced_claim
+  priority: 3
+  claim: Einstein said we only use 10% of our brain
+  params:
+    claim: Einstein said we only use 10% of our brain
+    hook: Did Einstein say we use only *10%* of our brain?
+    brief: "Two parts: (1) is there any record of Albert Einstein saying it (where the 10% idea really came from), (2) do humans use only 10% of the brain. Use neuroscience sources (brain imaging, brain injury, energy use: the brain is about 2% of body weight but uses about 20% of the body's energy). The test: the brain's energy share divided by its weight share (about 10 times its fair share) must be greater than 1 for an organ that is mostly in use; if_true MYTH. Do not model energy as proportional to weight. The stat is that ratio with suffix '\u00d7'. Put where the 10% idea came from (and that there is no record of Einstein saying it) in 'context' with a verified quote. The opening illustration must show an abstract glowing brain, never Einstein or any real person. No map: location null."
+
 - id: nyc-weekend-rain
   recipe: weather_days
   claim: Does it really rain more on weekends in New York?

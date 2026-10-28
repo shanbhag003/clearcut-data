@@ -49,6 +49,8 @@ Return JSON only:
            "explain": "one plain sentence; any number in it must be the stat value exactly as shown (e.g. 19.4, not about 20)"}},
  "chart": {{"title": "short title", "unit": "m", "items": [{{"label": "SHORT LABEL", "ref": "id"}}]}},
  "stat": {{"ref": "id", "label": "SHORT UPPERCASE LABEL", "suffix": " unit or ×"}},
+ "context": {{"text": "one plain sentence, no numbers, on where the claim comes from or who really said it (null if not relevant)",
+             "url": "https://...", "quote": "8-30 words copied exactly from that page that support it"}} or null,
  "nuance": "one honest caveat sentence with NO numbers and NO facts beyond the ones above: say what this test does
             not cover (e.g. 'This is about the naked eye; zoomed photos are a different question.')",
  "location": {{"country": "ISO-2", "lat": number, "lon": number, "label": "place name"}} or null,
@@ -210,7 +212,7 @@ def _domains(urls: Any, limit: int = 60) -> str:
 
 def _stat_line(explain: str, value: float, suffix: str) -> str:
     """The stat scene is locked from the writer, so its narration may only use the number on screen."""
-    shown = f"{value:.1f}"
+    shown = f"{value:.1f}".removesuffix(".0")  # "10", not "10.0"
 
     def exact(m: re.Match) -> str:  # "about 20" for 19.4 becomes "19.4"; any other number rules the sentence out
         return shown if abs(float(m.group(2)) - value) <= 0.15 * abs(value) else m.group(0)
@@ -308,11 +310,17 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     if stat_ref:
         scenes.append({
             "type": "stat", "headline": "The gap?",
-            "stat": {"value": round(values[stat_ref], 1), "decimals": 1, "suffix": stat.get("suffix", ""), "label": stat.get("label", label_of[stat_ref].upper())},
+            "stat": {"value": round(values[stat_ref], 1), "decimals": 0 if float(values[stat_ref]).is_integer() else 1, "suffix": stat.get("suffix", ""), "label": stat.get("label", label_of[stat_ref].upper())},
             "narration": _stat_line(test.get("explain", ""), values[stat_ref], stat.get("suffix", "")),
         })
     nuance = _caveat(r.get("nuance"))
-    verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + nuance
+    # Context ("who said it, where it came from"): a fact without a number, so it must be a quote found
+    # word for word on its page. It replaces the caveat in the verdict line when it checks out.
+    ctx = r.get("context") or {}
+    ctx_ok = (bool(ctx.get("text")) and not re.search(r"\d", str(ctx.get("text")))
+              and verify_quote(ctx.get("url", ""), ctx.get("quote", ""))[0])
+    ctx_text = str(ctx["text"]).strip() if ctx_ok else ""
+    verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + (ctx_text or nuance)
     scenes += [
         {"type": "verdict", "verdict": verdict, "confidence": confidence,
          "headline": "It's a *myth*." if verdict == "MYTH" else "It's *true*.",
@@ -330,6 +338,8 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     fact_sheet["Test"] = f"{label_of[test['left']]} {test['op']} {label_of[test['right']]} → {verdict}"
     if nuance:
         fact_sheet["Caveat"] = nuance
+    if ctx_text:
+        fact_sheet["Context (checked word for word)"] = f"{ctx_text} — \"{ctx['quote']}\" ({urlparse(ctx['url']).netloc})"
     fact_sheet["Sources verified"] = f"{sum(c['ok'] for c in checks)} of {len(checks)}"
     if any(not c["ok"] for c in checks):
         fact_sheet["Dropped (not verified)"] = "; ".join(f"{c['label']}: {c['why']}" for c in checks if not c["ok"])
