@@ -228,6 +228,18 @@ class SourcedClaims(unittest.TestCase):
         self.assertEqual(_caveat("The wall is thousands of kilometres long."), "")  # unsourced extra facts
         self.assertEqual(_caveat("This is about the naked eye."), "This is about the naked eye.")
 
+    def test_allowed_sources_drop_blog_copies(self):
+        from reelbot.recipes import sourced_claim as sc
+
+        url = "https://fitchef.com/blog/muscle"
+        sc._page_cache[url] = sc._normalise("Men gained 20.4% in muscle size after twelve weeks of training.")
+        fact = {"id": "m", "label": "Men muscle gain", "value": 20.4, "url": url, "quote": "Men gained 20.4% in muscle size after twelve"}
+        self.assertEqual(len(sc._verified({"facts": [fact]})[0]), 1)  # no list: any site
+        facts, checks = sc._verified({"facts": [fact]}, ["pubmed.ncbi.nlm.nih.gov", "nih.gov"])
+        self.assertEqual(facts, {})
+        self.assertIn("not an allowed source", checks[0]["why"])
+        self.assertTrue(sc._allowed_source("https://pmc.ncbi.nlm.nih.gov/articles/PMC1", ["nih.gov"]))
+
     def test_recount_catches_a_changed_result(self):
         from reelbot.verify import RecountMismatch, _recount_sourced
 

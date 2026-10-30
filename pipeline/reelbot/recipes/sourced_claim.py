@@ -87,26 +87,50 @@ def _research(claim: str, brief: str, prompt: str = RESEARCH_PROMPT) -> dict[str
     exe = shutil.which("claude")
     if not exe:
         raise RuntimeError("Claude Code CLI not installed")
-    proc = subprocess.run(
-        [exe, "-p", "--output-format", "json", "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
-         "--no-session-persistence", "--model", config.CLAUDE_MODEL],
-        input=prompt.format(claim=claim, brief=f"Guidance: {brief}" if brief else ""),
-        capture_output=True, text=True, encoding="utf-8", timeout=600,
-    )
-    out = json.loads(proc.stdout)
-    if out.get("is_error"):
-        raise RuntimeError(str(out.get("result"))[:300])
-    text = out["result"]
-    text = text[text.find("{"):text.rfind("}") + 1]
-    return json.loads(text)
+    request = prompt.format(claim=claim, brief=f"Guidance: {brief}" if brief else "")
+    reply = ""
+    # After a long web search the agent sometimes ends with a prose summary instead of the JSON: ask again once.
+    for attempt in (1, 2):
+        proc = subprocess.run(
+            [exe, "-p", "--output-format", "json", "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
+             "--no-session-persistence", "--model", config.CLAUDE_MODEL],
+            input=request + ("" if attempt == 1 else "\n\nIMPORTANT: your whole reply must be the JSON object only, "
+                                                     "starting with { and ending with }."),
+            capture_output=True, text=True, encoding="utf-8", timeout=600,
+        )
+        try:
+            out = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            reply = (proc.stderr or proc.stdout)[:200]
+            continue
+        if out.get("is_error"):
+            raise RuntimeError(str(out.get("result"))[:300])
+        reply = str(out.get("result", ""))
+        try:
+            return json.loads(reply[reply.find("{"):reply.rfind("}") + 1])
+        except json.JSONDecodeError:
+            continue
+    raise RuntimeError(f"The research agent didn't return its findings as JSON (twice). It said: {reply[:1200]}")
 
 
 _page_cache: dict[str, str] = {}
 
 
-def _verified(r: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _allowed_source(url: str, allowed: list[str] | None) -> bool:
+    """Health and science topics can be limited to e.g. PubMed and journals: a blog's copy of a number doesn't count."""
+    if not allowed:
+        return True
+    host = urlparse(url).netloc.lower().removeprefix("www.")
+    return any(host == d or host.endswith("." + d) for d in allowed)
+
+
+def _verified(r: dict[str, Any], allowed: list[str] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     facts, checks = {}, []
     for f in r.get("facts", []):
+        if not _allowed_source(f.get("url", ""), allowed):
+            checks.append({"id": f["id"], "label": f["label"], "url": f["url"], "ok": False,
+                           "why": "not an allowed source for this topic"})
+            continue
         ok, why = verify_fact(f)
         checks.append({"id": f["id"], "label": f["label"], "url": f["url"], "ok": ok, "why": why})
         if ok:
@@ -242,7 +266,8 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     if not params.get("research"):
         params["research"] = _research(claim, params.get("brief", ""))  # saved with the topic by make()
     r = params["research"]
-    facts, checks = _verified(r)
+    allowed = params.get("allowed_domains")  # e.g. PubMed and journals only, for health topics
+    facts, checks = _verified(r, allowed)
     needed = {r["test"]["left"], r["test"]["right"]}
     failed = [c for c in checks if not c["ok"]]
     if failed and not params.get("research_retried"):
@@ -251,7 +276,7 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
               "plain-HTML source and copy the quote exactly: " + "; ".join(f"{c['id']} ({c['why']}, {c['url']})" for c in failed)
         retry = _research(claim, (params.get("brief", "") + " " + fix).strip())
         params["research_retried"] = True
-        facts2, checks2 = _verified(retry)
+        facts2, checks2 = _verified(retry, allowed)
         if len(facts2) > len(facts) or needed <= set(facts2):
             params["research"], r, facts, checks = retry, retry, facts2, checks2
     values: dict[str, float] = {k: float(v["value"]) for k, v in facts.items()}
@@ -318,7 +343,7 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     # word for word on its page. It replaces the caveat in the verdict line when it checks out.
     ctx = r.get("context") or {}
     ctx_ok = (bool(ctx.get("text")) and not re.search(r"\d", str(ctx.get("text")))
-              and verify_quote(ctx.get("url", ""), ctx.get("quote", ""))[0])
+              and _allowed_source(ctx.get("url", ""), allowed) and verify_quote(ctx.get("url", ""), ctx.get("quote", ""))[0])
     ctx_text = str(ctx["text"]).strip() if ctx_ok else ""
     verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + (ctx_text or nuance)
     scenes += [
