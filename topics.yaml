@@ -67,10 +67,10 @@
 - id: women-different-split
   recipe: sourced_claim
   priority: 5
-  claim: Women need a different weekly workout split than men
+  claim: Women should follow a different workout split than men because they want a different body shape
   params:
-    claim: Women need a different weekly workout split than men
-    hook: Do women need a *different workout split* than men?
+    claim: Women should follow a different workout split than men because they want a different body shape
+    hook: Should women train *differently* from men?
     allowed_domains: ["pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "ncbi.nlm.nih.gov", "nih.gov", "doi.org", "springer.com", "link.springer.com", "journals.lww.com", "frontiersin.org", "mdpi.com", "tandfonline.com", "wiley.com", "onlinelibrary.wiley.com", "sciencedirect.com", "bmj.com", "physiology.org", "journals.physiology.org"]
     brief: "Peer-reviewed sources ONLY: PubMed or PMC pages, or open journal pages (no blogs, fitness or news sites: facts from other sites are rejected by code). Find AT LEAST THREE independent studies (different papers, different URLs) where men and women did the SAME resistance training and the abstract or open full text states men's and women's RELATIVE (%) strength gains as numbers you can quote word for word. One already known: PubMed 26893958 (10 weeks, 11.61% men vs 11.76% women). Look on PubMed and PMC for others (upper or lower body strength, any length). Only use a number if it appears in its quote. Calculations: the average of men's gains across the studies and the average of women's. Test: women's average ~ men's average, tolerance 0.2, if_true MYTH (the same training works about as well for both, so women don't need a different, lighter split). Chart, in %: men's and women's average gain side by side (two bars). Stat: the number of studies agreeing is not a fact; instead use the women's average gain as a % of men's (formula: women_avg / men_avg * 100, suffix '%', label 'WOMEN'S GAIN AS % OF MEN'S'). 'context': women tend to resist fatigue better (PubMed 24433272: 'Women are usually less fatigable than men for similar intensity isometric fatiguing contractions.'), so they may tolerate as much training volume, not less. 'nuance': healthy adults on average; not individual advice. No map: location null. Illustration: an abstract gym scene with weights, no people or faces."
 

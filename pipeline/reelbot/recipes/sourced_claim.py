@@ -361,8 +361,9 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
                               "unit": _short(f"{p.get('unit', unit_of.get(p[side], ''))} · {p.get('title', '')}".strip(" ·").upper(), 44),
                               "icon": "spark", "highlight": side == "right"})
         sources_scene = {"type": "cards", "headline": "What the *studies* found", "cards": cards,
-                         "narration": " ".join(f"{p.get('title', 'One study')}: {p.get('left_label', 'left')} "
-                                               f"{_fmt(values[p['left']])}, {p.get('right_label', 'right')} {_fmt(values[p['right']])}."
+                         # Normal case: the voice spells short capitalised words as letters ("MEN" -> "em ee en").
+                         "narration": " ".join(f"{str(p.get('title', 'One study')).capitalize()}: {str(p.get('left_label', 'left')).lower()} "
+                                               f"{_fmt(values[p['left']]).removesuffix('.0')}, {str(p.get('right_label', 'right')).lower()} {_fmt(values[p['right']]).removesuffix('.0')}."
                                                for p in pairs)}
     else:
         sources_scene = {
@@ -396,6 +397,19 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
               and _allowed_source(ctx.get("url", ""), allowed) and verify_quote(ctx.get("url", ""), ctx.get("quote", ""))[0])
     ctx_text = str(ctx["text"]).strip() if ctx_ok else ""
     verdict_line = {"MYTH": "Verdict: myth.", "TRUE": "Verdict: true."}[verdict] + " " + (ctx_text or nuance)
+    # Points: the distinction a claim mixes up (bodies vs goals, thermometer vs feel), in plain words.
+    # No numbers, and each must be a quote found word for word on an allowed page, as in the explainers.
+    points = []
+    for p in (r.get("points") or [])[:2]:
+        text = str(p.get("text", "")).strip()
+        if (text and not re.search(r"\d", text) and _allowed_source(p.get("url", ""), allowed)
+                and verify_quote(p.get("url", ""), p.get("quote", ""))[0]):
+            points.append(p)
+            scenes.append({"type": "point", "kicker": str(p.get("kicker", "THE DIFFERENCE")).upper()[:28],
+                           "headline": str(p.get("title", "The *real* difference")), "body": text,
+                           "icon": p.get("icon", "spark") if p.get("icon") in ("person", "building", "money", "globe", "robot",
+                                                                               "search", "link", "spark") else "spark",
+                           "source": urlparse(p["url"]).netloc.removeprefix("www.").upper(), "narration": text})
     scenes += [
         {"type": "verdict", "verdict": verdict, "confidence": confidence,
          "headline": "It's a *myth*." if verdict == "MYTH" else "It's *true*.",
@@ -415,6 +429,9 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
         fact_sheet["Caveat"] = nuance
     if ctx_text:
         fact_sheet["Context (checked word for word)"] = f"{ctx_text} — \"{ctx['quote']}\" ({urlparse(ctx['url']).netloc})"
+    for p in points:
+        fact_sheet[f"Point: {p.get('title', '').replace('*', '')} (checked word for word)"] = \
+            f"{p['text']} — \"{p['quote']}\" ({urlparse(p['url']).netloc})"
     fact_sheet["Sources verified"] = f"{sum(c['ok'] for c in checks)} of {len(checks)}"
     if any(not c["ok"] for c in checks):
         fact_sheet["Dropped (not verified)"] = "; ".join(f"{c['label']}: {c['why']}" for c in checks if not c["ok"])
@@ -431,7 +448,9 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     return RecipeResult(
         scenes=scenes,
         facts=fact_sheet,
-        sources=sorted({f"{v['label']}: {v['url']}" for v in facts.values()}),
+        sources=sorted({f"{v['label']}: {v['url']}" for v in facts.values()}
+                       | {f"{str(p.get('title', 'Point')).replace('*', '')}: {p['url']}" for p in points}
+                       | ({f"Context: {ctx['url']}"} if ctx_text else set())),
         verdict=verdict,
         confidence=confidence,
         summary=test.get("explain", ""),
