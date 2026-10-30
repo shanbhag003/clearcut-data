@@ -45,9 +45,12 @@ Rules:
 Return JSON only:
 {{"facts": [{{"id": "snake_case", "label": "short label", "value": number, "unit": "m", "url": "https://...", "quote": "exact words"}}],
  "calculations": [{{"id": "snake_case", "label": "short label", "formula": "...", "unit": "..."}}],
- "test": {{"left": "id", "op": "<" | ">", "right": "id", "if_true": "MYTH" | "TRUE",
+ "test": {{"left": "id", "op": "<" | ">" | "~", "right": "id", "if_true": "MYTH" | "TRUE",
+           "tolerance": 0.15 (only for "~": the two are "about the same" if within this share of the larger),
            "explain": "one plain sentence; any number in it must be the stat value exactly as shown (e.g. 19.4, not about 20)"}},
  "chart": {{"title": "short title", "unit": "m", "items": [{{"label": "SHORT LABEL", "ref": "id"}}]}},
+ "pairs": [{{"title": "10 WEEKS", "left": "id", "left_label": "MEN", "right": "id", "right_label": "WOMEN", "unit": "% STRENGTH"}}]
+          (only for comparisons across several sources: one entry per source, 2-3 entries; otherwise []),
  "stat": {{"ref": "id", "label": "SHORT UPPERCASE LABEL", "suffix": " unit or ×"}},
  "context": {{"text": "one plain sentence, no numbers, on where the claim comes from or who really said it (null if not relevant)",
              "url": "https://...", "quote": "8-30 words copied exactly from that page that support it"}} or null,
@@ -138,11 +141,30 @@ def _verified(r: dict[str, Any], allowed: list[str] | None = None) -> tuple[dict
     return facts, checks
 
 
+_PMC_ID = re.compile(r"(?:pmc\.ncbi\.nlm\.nih\.gov/articles/|ncbi\.nlm\.nih\.gov/pmc/articles/)(PMC\d+)", re.I)
+
+
+def _fetch(url: str) -> str:
+    """The page's HTML. PMC refuses automated readers (403), so its open-access papers are read through
+    Europe PMC, the official mirror, which serves the same full text to scripts."""
+    headers = {"User-Agent": "clearcut.data fact-check (clearcut.data.003@gmail.com)"}
+    m = _PMC_ID.search(url)
+    if m:
+        pmc = m.group(1).upper()
+        for api in (f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmc}/fullTextXML",
+                    # NCBI's own E-utilities: the official way for scripts to read PMC papers
+                    f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id={pmc[3:]}&rettype=xml"):
+            r = requests.get(api, timeout=45, headers=headers)
+            if r.ok and len(r.text) > 2000:
+                return r.text
+    r = requests.get(url, timeout=45, headers=headers)
+    r.raise_for_status()
+    return r.text
+
+
 def _page_text(url: str) -> str:
     if url not in _page_cache:
-        r = requests.get(url, timeout=45, headers={"User-Agent": "clearcut.data fact-check (clearcut.data.003@gmail.com)"})
-        r.raise_for_status()
-        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", r.text, flags=re.S | re.I)
+        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", _fetch(url), flags=re.S | re.I)
         text = html.unescape(re.sub(r"<[^>]+>", " ", text))
         _page_cache[url] = _normalise(text)
     return _page_cache[url]
@@ -295,10 +317,20 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
         raise ValueError("The facts needed for the test could not be verified on their source pages "
                          f"({', '.join(c['label'] + ': ' + c['why'] for c in checks if not c['ok'])})")
     left, right = values[test["left"]], values[test["right"]]
-    holds = left < right if test["op"] == "<" else left > right
+    if test["op"] == "~":
+        # "About the same": within `tolerance` of each other (default 15%). A near-tie is the finding here, so
+        # confidence comes from how many independent sources agree, not from the size of a gap.
+        tolerance = float(test.get("tolerance", 0.15))
+        holds = abs(left - right) <= tolerance * max(abs(left), abs(right))
+        sources = len({urlparse(f["url"]).netloc + urlparse(f["url"]).path for f in facts.values()})
+        all_ok = all(c["ok"] for c in checks)
+        confidence = "HIGH" if sources >= 3 and all_ok else "MEDIUM" if sources >= 2 else "LOW"
+    else:
+        holds = left < right if test["op"] == "<" else left > right
+        margin = max(left, right) / max(min(left, right), 1e-12)
+        confidence = "HIGH" if margin >= 3 and all(c["ok"] for c in checks) else "MEDIUM" if margin >= 1.5 else "LOW"
     verdict = test["if_true"] if holds else ("TRUE" if test["if_true"] == "MYTH" else "MYTH")
-    margin = max(left, right) / max(min(left, right), 1e-12)
-    confidence = "HIGH" if margin >= 3 and all(c["ok"] for c in checks) else "MEDIUM" if margin >= 1.5 else "LOW"
+    test["shown_op"] = "≈" if test["op"] == "~" else test["op"]
 
     def show(ref: str) -> dict[str, Any]:
         v = values[ref]
@@ -316,14 +348,32 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     stat = r.get("stat") or {}
     stat_ref = stat.get("ref") if stat.get("ref") in values else None
 
-    scenes: list[dict[str, Any]] = [
-        {"type": "hook", "kicker": params.get("kicker", "The claim"), "headline": hook, "narration": hook.replace("*", "")},
-        {
+    # Comparison claims (men vs women, then vs now) show each source as a pair: one row of two cards per study.
+    pairs = [p for p in r.get("pairs", []) if p.get("left") in values and p.get("right") in values][:3]
+    if len(pairs) >= 2:
+        cards = []
+        for p in pairs:
+            for side in ("left", "right"):
+                v = values[p[side]]
+                decimals = 0 if abs(v) >= 100 else 1  # rounding 11.6 vs 11.8 to "12 vs 12" would hide the comparison
+                cards.append({"title": str(p.get(side + "_label", side.upper())).upper()[:12],
+                              "value": round(v, decimals), "decimals": decimals,
+                              "unit": _short(f"{p.get('unit', unit_of.get(p[side], ''))} · {p.get('title', '')}".strip(" ·").upper(), 44),
+                              "icon": "spark", "highlight": side == "right"})
+        sources_scene = {"type": "cards", "headline": "What the *studies* found", "cards": cards,
+                         "narration": " ".join(f"{p.get('title', 'One study')}: {p.get('left_label', 'left')} "
+                                               f"{_fmt(values[p['left']])}, {p.get('right_label', 'right')} {_fmt(values[p['right']])}."
+                                               for p in pairs)}
+    else:
+        sources_scene = {
             "type": "counters",
             "headline": "What the *sources* say",
             "items": [show(k) for k in key_facts],
             "narration": " ".join(f"{facts[k]['label']}: {_fmt(values[k])} {facts[k].get('unit', '')}.".replace(" .", ".") for k in key_facts),
-        },
+        }
+    scenes: list[dict[str, Any]] = [
+        {"type": "hook", "kicker": params.get("kicker", "The claim"), "headline": hook, "narration": hook.replace("*", "")},
+        sources_scene,
     ]
     if len(bars) >= 2:
         scenes.append({
@@ -335,7 +385,7 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
     if stat_ref:
         scenes.append({
             "type": "stat", "headline": "The gap?",
-            "stat": {"value": round(values[stat_ref], 1), "decimals": 0 if float(values[stat_ref]).is_integer() else 1, "suffix": stat.get("suffix", ""), "label": stat.get("label", label_of[stat_ref].upper())},
+            "stat": {"value": round(values[stat_ref], 0 if abs(values[stat_ref]) >= 100 else 1), "decimals": 0 if abs(values[stat_ref]) >= 100 or float(values[stat_ref]).is_integer() else 1, "suffix": stat.get("suffix", ""), "label": stat.get("label", label_of[stat_ref].upper())},
             "narration": _stat_line(test.get("explain", ""), values[stat_ref], stat.get("suffix", "")),
         })
     nuance = _caveat(r.get("nuance"))
@@ -360,7 +410,7 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
                   for k, v in facts.items()}
     fact_sheet.update({f"{c['label']} ({c.get('unit', '')})".replace(" ()", ""): f"{_fmt(values[k])} = {c['formula']}"
                        for k, c in calcs.items()})
-    fact_sheet["Test"] = f"{label_of[test['left']]} {test['op']} {label_of[test['right']]} → {verdict}"
+    fact_sheet["Test"] = f"{label_of[test['left']]} {test['shown_op']} {label_of[test['right']]} → {verdict}"
     if nuance:
         fact_sheet["Caveat"] = nuance
     if ctx_text:
@@ -390,7 +440,7 @@ def sourced_claim(params: dict[str, Any]) -> RecipeResult:
         method=[f"{v['label']}: {_fmt(values[k])} {v.get('unit', '')} ({urlparse(v['url']).netloc.removeprefix('www.')})".replace("  ", " ")
                 for k, v in facts.items()]
         + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]
-        + [f"Test: {label_of[test['left']]} {test['op']} {label_of[test['right']]}"],
+        + [f"Test: {label_of[test['left']]} {test['shown_op']} {label_of[test['right']]}"],
         limitations=([nuance] if nuance else []) + [
             "Each input is one published figure; real values vary with place, person and conditions.",
             "Every fact was checked word for word on its source page, and the maths is listed above so you can redo it.",

@@ -115,7 +115,7 @@ export type MapScene = SceneBase & {
 export type CardsScene = SceneBase & {
   type: "cards";
   headline: string;
-  cards: { title: string; value: number; unit: string; icon: string; highlight?: boolean }[];
+  cards: { title: string; value: number; unit: string; icon: string; highlight?: boolean; decimals?: number }[];
   note?: string;
 };
 

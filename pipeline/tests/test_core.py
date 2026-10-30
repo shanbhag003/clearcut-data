@@ -228,6 +228,23 @@ class SourcedClaims(unittest.TestCase):
         self.assertEqual(_caveat("The wall is thousands of kilometres long."), "")  # unsourced extra facts
         self.assertEqual(_caveat("This is about the naked eye."), "This is about the naked eye.")
 
+    def test_about_the_same_counts_agreeing_sources(self):
+        from unittest import mock
+
+        from reelbot.recipes import sourced_claim as sc
+
+        facts = [{"id": f"{s}{i}", "label": f"{s} {i}", "value": v, "unit": "%", "url": f"https://pubmed.ncbi.nlm.nih.gov/{i}/",
+                  "quote": "q"} for i, (m, w) in enumerate([(11.6, 11.8), (20.4, 17.9), (24.0, 25.0)]) for s, v in (("m", m), ("w", w))]
+        research = {"facts": facts,
+                    "calculations": [{"id": "men", "label": "Men", "formula": "(m0 + m1 + m2) / 3", "unit": "%"},
+                                     {"id": "women", "label": "Women", "formula": "(w0 + w1 + w2) / 3", "unit": "%"}],
+                    "test": {"left": "women", "op": "~", "right": "men", "tolerance": 0.15, "if_true": "MYTH", "explain": ""},
+                    "chart": {"items": []}, "location": None}
+        with mock.patch.object(sc, "verify_fact", return_value=(True, "verified")):
+            r = sc.sourced_claim({"claim": "Women respond differently", "research": research, "research_retried": True})
+        self.assertEqual((r.verdict, r.confidence), ("MYTH", "HIGH"))  # three studies agree: about the same
+        self.assertIn("≈", r.facts["Test"])
+
     def test_allowed_sources_drop_blog_copies(self):
         from reelbot.recipes import sourced_claim as sc
 

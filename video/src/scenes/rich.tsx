@@ -202,28 +202,29 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
 export const Cards: React.FC<{ scene: CardsScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const compact = scene.cards.length > 4; // three rows must fit above the subtitles
   return (
     <Content>
-      <Headline text={scene.headline} size={84} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, perspective: 1600 }}>
+      <Headline text={scene.headline} size={compact ? 72 : 84} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: compact ? 18 : 24, perspective: 1600 }}>
         {scene.cards.map((card, i) => {
           const flip = spring({ frame: frame - 12 - i * 9, fps, config: { damping: 14, mass: 0.8 } });
           const count = ease(interpolate(frame, [16 + i * 9, 46 + i * 9], [0, 1], clamp));
           return (
             <div key={i} style={{
               transform: `rotateY(${(1 - flip) * 90}deg)`, opacity: flip > 0.05 ? 1 : 0,
-              background: colors.panel, borderRadius: 24, padding: "26px 26px 30px",
+              background: colors.panel, borderRadius: 24, padding: compact ? "18px 22px 20px" : "26px 26px 30px",
               border: card.highlight ? `3px solid var(--accent)` : `2px solid ${colors.faint}`,
-              display: "flex", flexDirection: "column", gap: 14,
+              display: "flex", flexDirection: "column", gap: compact ? 8 : 14,
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <Mono size={34} color={colors.ink}>{card.title}</Mono>
-                <Icon name={card.icon} size={56} color={card.highlight ? "var(--accent)" : colors.muted} />
+                <Icon name={card.icon} size={compact ? 40 : 56} color={card.highlight ? "var(--accent)" : colors.muted} />
               </div>
-              <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 104, lineHeight: 1, color: card.highlight ? "var(--accent)" : colors.ink }}>
-                {counterText({ value: card.value, label: "" }, count)}
+              <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: compact ? 80 : 104, lineHeight: 1, color: card.highlight ? "var(--accent)" : colors.ink }}>
+                {counterText({ value: card.value, decimals: card.decimals ?? 0, label: "" }, count)}
               </div>
-              <Mono size={30} color={colors.ink}>{card.unit}</Mono>
+              <Mono size={compact ? 26 : 30} color={colors.ink}>{card.unit}</Mono>
             </div>
           );
         })}
