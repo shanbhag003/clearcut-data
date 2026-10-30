@@ -50,6 +50,18 @@
     hook: Did Einstein say we use only *10%* of our brain?
     brief: "Two parts: (1) is there any record of Albert Einstein saying it (where the 10% idea really came from), (2) do humans use only 10% of the brain. Use neuroscience sources (brain imaging, brain injury, energy use: the brain is about 2% of body weight but uses about 20% of the body's energy). The test: the brain's energy share divided by its weight share (about 10 times its fair share) must be greater than 1 for an organ that is mostly in use; if_true MYTH. Do not model energy as proportional to weight. The stat is that ratio with suffix '\u00d7'. Put where the 10% idea came from (and that there is no record of Einstein saying it) in 'context' with a verified quote. The opening illustration must show an abstract glowing brain, never Einstein or any real person. No map: location null."
 
+# TESTED, made 31 Oct. Checked 30 Oct: the day after rain is 3.1 °C cooler (feels-like 1.8 °C cooler), MYTH / HIGH.
+- id: delhi-hotter-after-rain
+  recipe: after_rain
+  priority: 4
+  claim: Does it really get hotter after it rains in Delhi?
+  params:
+    city: Delhi
+    country: IN
+    months: [6, 7, 8, 9]
+    years: 20
+    hook: Does it really get *hotter* after it rains in Delhi?
+
 - id: nyc-weekend-rain
   recipe: weather_days
   claim: Does it really rain more on weekends in New York?

@@ -248,6 +248,42 @@ def _station_weather_days(raw: dict[str, Any]) -> Check:
     return Check("station", "warn", f"Station gives a different picture: {name}, {numbers}.", detail)
 
 
+def _recount_after_rain(raw: dict[str, Any]) -> Check:
+    """The day-after comparison again, with NumPy arrays instead of the recipe's dictionaries and loops."""
+    rows = sorted(raw["rows"], key=lambda r: r["date"])
+    dates = np.array([r["date"].toordinal() for r in rows])
+    rain = np.array([r["precipitation_sum"] for r in rows], dtype=float)
+    tmax = np.array([r["temperature_2m_max"] for r in rows], dtype=float)
+    feels = np.array([r["apparent_temperature_max"] for r in rows], dtype=float)
+    month = np.array([r["date"].month for r in rows])
+    has_next = np.append(dates[1:] - dates[:-1] == 1, False)  # the next row is the next calendar day
+    nxt = np.minimum(np.arange(len(rows)) + 1, len(rows) - 1)
+    wet = rain >= raw["rain_mm"]
+    same_month = month[nxt] == month
+    use = has_next & same_month & np.isin(month, raw["months"]) & (wet | (rain < raw["dry_mm"]))
+    out = {}
+    for name, series in (("t", tmax), ("f", feels)):
+        r_sum = d_sum = w_tot = 0.0
+        for m in np.unique(month[use]):
+            sel = use & (month == m)
+            a, b = series[nxt][sel & wet], series[nxt][sel & ~wet]
+            if len(a) and len(b):
+                r_sum += len(a) * a.mean()
+                d_sum += len(a) * b.mean()
+                w_tot += len(a)
+        out[f"{name}_rain"], out[f"{name}_dry"] = r_sum / w_tot, d_sum / w_tot
+    counts = {"n_rain": int((use & wet).sum()), "n_dry": int((use & ~wet).sum())}
+    for k, v in counts.items():
+        if v != raw[k]:
+            raise RecountMismatch(f"{k}: {v} vs {raw[k]}")
+    for k, v in out.items():
+        if not math.isclose(v, raw[k], rel_tol=1e-9, abs_tol=1e-9):
+            raise RecountMismatch(f"{k}: {v} vs {raw[k]}")
+    return Check("recount", "pass", "Numbers recounted independently: they match exactly.",
+                 f"{counts['n_rain']} days after rain, {counts['n_dry']} after dry days",
+                 "An independent recount of every average matched exactly")
+
+
 def _recount_sourced(raw: dict[str, Any]) -> Check:
     """Re-evaluate every formula with Python's own arithmetic (not the recipe's calculator)."""
     import math as _m
@@ -280,7 +316,7 @@ def _citations(raw: dict[str, Any]) -> Check:
                                     "wasn't on the page.", detail)
 
 
-RECOUNT = {"climate_then_now": _recount_climate, "weather_days": _recount_weather_days, "sourced_claim": _recount_sourced,
+RECOUNT = {"after_rain": _recount_after_rain, "climate_then_now": _recount_climate, "weather_days": _recount_weather_days, "sourced_claim": _recount_sourced,
            "tradeoff": _recount_sourced, "explainer": _recount_sourced}
 STATION = {"climate_then_now": _station_climate, "weather_days": _station_weather_days, "sourced_claim": _citations, "tradeoff": _citations, "explainer": _citations}
 

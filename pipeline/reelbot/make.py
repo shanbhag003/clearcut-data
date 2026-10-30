@@ -289,11 +289,25 @@ def _save_and_send(store, draft: dict[str, Any], out_dir: Path, notify: bool,
 ALL_PLATFORMS = ("instagram", "youtube")
 
 
-def draft_waiting() -> str | None:
-    """A draft still in review or approved but not yet posted. The daily run skips while one exists,
-    so the schedule stays one reel a day and a reel made early (a hot topic) isn't followed by another."""
-    state = get_store().get_json("state.json", {})
-    return next((d for d, s in state.get("drafts", {}).items() if s in ("pending_review", "approved")), None)
+def draft_waiting(now: dt.datetime | None = None) -> str | None:
+    """Why the daily run should make nothing today, or None. One reel a day:
+    - a draft was already made today (UTC), e.g. by a late GitHub backup run after the Cloudflare one;
+    - a draft is approved but not posted yet;
+    - a draft made in the last day is still waiting for review.
+    A draft left in review for longer stays in Telegram to approve or drop, without stopping the schedule."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    store = get_store()
+    for did, status in store.get_json("state.json", {}).get("drafts", {}).items():
+        if status not in ("pending_review", "approved", "published"):
+            continue
+        draft = store.get_json(draft_key(did)) or {}
+        try:
+            made = dt.datetime.fromisoformat(draft.get("created", ""))
+        except ValueError:
+            made = now - dt.timedelta(days=30)
+        if made.date() == now.date() or status == "approved" or (status == "pending_review" and now - made < dt.timedelta(days=1)):
+            return did
+    return None
 
 
 def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str, ...] = ALL_PLATFORMS) -> dict[str, Any]:

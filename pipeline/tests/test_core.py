@@ -158,6 +158,44 @@ class Recount(unittest.TestCase):
             _recount_weather_days(raw)
 
 
+class AfterRain(unittest.TestCase):
+    def _rows(self, cooler_after_rain: float):
+        """Two months; it rains every third day; the day after rain is `cooler_after_rain` °C cooler.
+        July is 5 °C cooler overall and rainier, so an unweighted comparison would be skewed by the season."""
+        rows, d = [], dt.date(2020, 6, 1)
+        while d < dt.date(2020, 8, 1):
+            base = 35.0 if d.month == 6 else 30.0
+            rained_yesterday = (d - dt.timedelta(days=1)).day % (3 if d.month == 6 else 2) == 0
+            t = base - (cooler_after_rain if rained_yesterday else 0)
+            rain = 10.0 if d.day % (3 if d.month == 6 else 2) == 0 else 0.0
+            rows.append({"date": d, "precipitation_sum": rain, "temperature_2m_max": t, "apparent_temperature_max": t + 4})
+            d += dt.timedelta(days=1)
+        return rows
+
+    def test_same_month_comparison_and_recount(self):
+        from reelbot.recipes.after_rain import pairs, weighted_means
+        from reelbot.verify import RecountMismatch, _recount_after_rain
+
+        rows = self._rows(2.0)
+        data = pairs(rows, [6, 7], 5.0, 1.0)
+        t_rain, t_dry = weighted_means(data, 2)
+        self.assertAlmostEqual(t_rain - t_dry, -2.0, places=9)  # the season doesn't leak into the gap
+        f_rain, f_dry = weighted_means(data, 3)
+        raw = {"rows": rows, "months": [6, 7], "rain_mm": 5.0, "dry_mm": 1.0, "t_rain": t_rain, "t_dry": t_dry,
+               "f_rain": f_rain, "f_dry": f_dry, "n_rain": sum(p[1] for p in data), "n_dry": sum(1 - p[1] for p in data)}
+        self.assertEqual(_recount_after_rain(raw).status, "pass")
+        raw["t_rain"] += 0.1
+        with self.assertRaises(RecountMismatch):
+            _recount_after_rain(raw)
+
+    def test_verdict_follows_the_thermometer(self):
+        from reelbot.recipes.after_rain import _verdict
+
+        self.assertEqual(_verdict(-1.2, 0.0004), ("MYTH", "HIGH"))
+        self.assertEqual(_verdict(0.8, 0.004), ("TRUE", "MEDIUM"))
+        self.assertEqual(_verdict(-0.1, 0.4), ("INCONCLUSIVE", "LOW"))
+
+
 class SourcedClaims(unittest.TestCase):
     def test_safe_calculator(self):
         from reelbot.recipes.sourced_claim import safe_eval
@@ -334,6 +372,35 @@ class ImageBudget(unittest.TestCase):
             self.assertEqual(set(sent[2:]), {"flux"})
             self.assertLessEqual(store.get_json(visuals.BUDGET_KEY)["used"], visuals.DAILY_NEURONS)
             self.assertIn("used up", visuals.last_skip)
+
+
+class OneReelADay(unittest.TestCase):
+    def test_daily_run_skips_only_for_todays_or_fresh_drafts(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from reelbot.make import draft_waiting
+        from reelbot.store import LocalStore, draft_key
+
+        now = dt.datetime(2026, 10, 31, 1, 30, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("reelbot.make.get_store") as gs:
+            store = LocalStore(Path(tmp))
+            gs.return_value = store
+
+            def drafts(**made):  # draft id -> (status, hours before now)
+                store.put_json("state.json", {"drafts": {d: s for d, (s, _) in made.items()}})
+                for d, (_, hours) in made.items():
+                    store.put_json(draft_key(d), {"created": (now - dt.timedelta(hours=hours)).isoformat()})
+
+            drafts(h1=("published", 30), h2=("pending_review", 42))  # old posted reel, stale review
+            self.assertIsNone(draft_waiting(now))
+            drafts(h1=("published", 1))  # a late backup run after today's reel
+            self.assertEqual(draft_waiting(now), "h1")
+            drafts(h1=("pending_review", 10))  # yesterday's draft still fresh
+            self.assertEqual(draft_waiting(now), "h1")
+            drafts(h1=("approved", 60))  # approved, waiting for its slot
+            self.assertEqual(draft_waiting(now), "h1")
 
 
 class SharedState(unittest.TestCase):
