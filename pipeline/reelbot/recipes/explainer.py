@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from . import RecipeResult, recipe
-from .sourced_claim import _caveat, _domains, _fmt, _research, _short, _verified, verify_quote
+from .sourced_claim import _allowed_source, _caveat, _domains, _fmt, _research, _short, _verified, verify_quote
 
 RESEARCH_PROMPT = """You research a short explainer video for a general audience (think: a curious 15-year-old).
 Topic: "{claim}"
@@ -37,6 +37,7 @@ Return JSON only:
  "key_numbers": ["fact_id", ...2-3],
  "analogy": "Think of it like ... (one sentence, no numbers)",
  "one_liner": "the whole thing in one plain sentence, no numbers",
+ "location": {{"country": "ISO-2", "lat": number, "lon": number, "label": "place name"}} or null,
  "theme": "lime" | "heat" | "rain" | "ice" | "money",
  "hashtags": ["#..."]}}"""
 
@@ -62,15 +63,21 @@ def _title(title: str) -> str:
     return " ".join(words)
 
 
-def _check(r: dict[str, Any]) -> tuple[dict, list, dict, list, list]:
-    """(facts, fact checks, values, points, point checks): what verifies on its source page."""
-    facts, checks = _verified(r)
+def _check(r: dict[str, Any], allowed: list[str] | None = None) -> tuple[dict, list, dict, list, list]:
+    """(facts, fact checks, values, points, point checks): what verifies on its source page.
+    `allowed` limits sources to listed sites (e.g. established news outlets for a war)."""
+    facts, checks = _verified(r, allowed)
     values = {k: float(v["value"]) for k, v in facts.items()}
     points, point_checks = [], []
     for p in r.get("points", [])[:5]:
         refs = [x for x in p.get("refs", []) if x in values]
-        ok, why = verify_quote(p.get("url", ""), p.get("quote", ""))
-        if ok and not _numbers(p.get("text", "")) <= _allowed([values[x] for x in refs]):
+        if not _allowed_source(p.get("url", ""), allowed):
+            ok, why = False, "not an allowed source for this topic"
+        else:
+            ok, why = verify_quote(p.get("url", ""), p.get("quote", ""))
+        # A number may come from a verified fact it cites, or from its own quote (checked on the page above),
+        # so dates like "28 February" don't each need a separate fact.
+        if ok and not _numbers(p.get("text", "")) <= _allowed([values[x] for x in refs]) | _numbers(p.get("quote", "")):
             ok, why = False, "uses a number that isn't one of its verified facts"
         point_checks.append({"id": f"point:{p.get('title', '')}", "label": f"Point: {p.get('title', '?')}",
                              "url": p.get("url", ""), "ok": ok, "why": why})
@@ -90,7 +97,8 @@ def explainer(params: dict[str, Any]) -> RecipeResult:
     if not params.get("research"):
         params["research"] = _research(topic, params.get("brief", ""), RESEARCH_PROMPT)  # saved with the topic
     r = params["research"]
-    facts, checks, values, points, point_checks = _check(r)
+    allowed = params.get("allowed_domains")
+    facts, checks, values, points, point_checks = _check(r, allowed)
     failed = [c for c in checks + point_checks if not c["ok"]]
     if failed and not params.get("research_retried"):
         # One more search, told exactly what failed, before dropping it (a dropped point can take the
@@ -100,7 +108,7 @@ def explainer(params: dict[str, Any]) -> RecipeResult:
               "; ".join(f"{c['label']} ({c['why']}, {c['url']})" for c in failed)
         retry = _research(topic, (params.get("brief", "") + " " + fix).strip(), RESEARCH_PROMPT)
         params["research_retried"] = True
-        again = _check(retry)
+        again = _check(retry, allowed)
         if len(again[0]) + len(again[3]) > len(facts) + len(points):
             params["research"], r = retry, retry
             facts, checks, values, points, point_checks = again
@@ -108,11 +116,23 @@ def explainer(params: dict[str, Any]) -> RecipeResult:
         raise ValueError("Fewer than two points could be verified on their source pages "
                          f"({'; '.join(c['label'] + ': ' + c['why'] for c in point_checks if not c['ok'])})")
 
+    def money(unit: str) -> tuple[str, str] | None:
+        """("$", " billion") for units like "USD billion", so it shows and is said as "$25 billion"."""
+        m = re.fullmatch(r"(?:USD|US\$|\$)\s*(million|billion|trillion)?|(million|billion|trillion)\s*(?:USD|US\$|\$)", unit.strip())
+        return ("$", f" {m.group(1) or m.group(2)}" if (m.group(1) or m.group(2)) else "") if m else None
+
     def counter(ref: str) -> dict[str, Any]:
         v, unit = values[ref], facts[ref].get("unit", "")
         decimals = 0 if abs(v) >= 100 or v == int(v) else 1
-        return {"value": round(v, decimals), "decimals": decimals, "suffix": f" {unit}".rstrip(),
+        prefix, suffix = money(unit) or ("", "%" if unit.strip() == "%" else f" {unit}".rstrip())
+        return {"value": round(v, decimals), "decimals": decimals, "prefix": prefix, "suffix": suffix.upper() if prefix else suffix,
                 "label": _short(facts[ref]["label"].upper(), 40)}
+
+    def said(ref: str) -> str:
+        """How the voice reads a number: "60%", "$25 billion", no trailing ".0"."""
+        v, unit = _fmt(values[ref]).removesuffix(".0"), facts[ref].get("unit", "")
+        m = money(unit)
+        return f"{m[0]}{v}{m[1]}" if m else f"{v}{unit}" if unit == "%" else f"{v} {unit}".strip()
 
     hook = params.get("hook") or topic.rstrip(".?") + "?"
     def is_year(k: str) -> bool:  # "2,005 year" on a counter reads as an amount; years stay in the points
@@ -132,8 +152,7 @@ def explainer(params: dict[str, Any]) -> RecipeResult:
                        "source": urlparse(p["url"]).netloc.removeprefix("www.").upper(), "narration": p["text"]})
         if n == 0 and len(key) >= 2:  # the numbers right after the first point, while the viewer is hooked
             scenes.append({"type": "counters", "headline": "By the *numbers*", "items": [counter(k) for k in key],
-                           "narration": " ".join(f"{facts[k]['label']}: {_fmt(values[k])} {facts[k].get('unit', '')}.".replace(" .", ".")
-                                                 for k in key)})
+                           "narration": " ".join(f"{facts[k]['label']}: {said(k)}." for k in key)})
     if analogy:
         scenes.append({"type": "point", "kicker": "THINK OF IT LIKE THIS", "headline": "In *everyday* terms",
                        "body": analogy, "icon": "spark", "source": "", "narration": analogy})
@@ -145,6 +164,14 @@ def explainer(params: dict[str, Any]) -> RecipeResult:
         {"type": "cta", "headline": "What should we *explain next?*", "subline": "COMMENT A TOPIC BELOW ↓",
          "narration": "What should we explain next? Tell us in the comments."},
     ]
+    loc = r.get("location") or None
+    if loc:  # e.g. the Strait of Hormuz, right after the opening question
+        from .. import visuals
+
+        m = visuals.map_scene(loc.get("label", ""), loc["country"], float(loc["lat"]), float(loc["lon"]),
+                              f"This is {loc.get('label', 'where it happens')}.", square_km=None)
+        if m:
+            scenes.insert(1, m)
 
     fact_sheet = {f"{v['label']} ({v.get('unit', '')})".replace(" ()", ""): f"{_fmt(values[k])} — {urlparse(v['url']).netloc}"
                   for k, v in facts.items()}

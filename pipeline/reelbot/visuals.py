@@ -36,14 +36,122 @@ ILLUSTRATION_STYLE = ("flat vector editorial illustration, bold simple shapes, s
 # ---------------------------------------------------------------- maps
 
 
-def _countries() -> list[dict[str, Any]]:
-    path = config.MODELS_DIR / "maps" / NATURAL_EARTH.rsplit("/", 1)[1]
+_NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
+# Detail for the zoomed-in view: named towns, rivers and lakes (the outlines alone leave an inland city
+# or a stretch of sea as a blank box with a dot).
+PLACES = _NE + "ne_10m_populated_places_simple.geojson"
+RIVERS = _NE + "ne_10m_rivers_lake_centerlines.geojson"
+LAKES = _NE + "ne_10m_lakes.geojson"
+
+
+def _geojson(url: str) -> list[dict[str, Any]]:
+    path = config.MODELS_DIR / "maps" / url.rsplit("/", 1)[1]
     if not path.exists() or path.stat().st_size == 0:
         path.parent.mkdir(parents=True, exist_ok=True)
-        r = requests.get(NATURAL_EARTH, timeout=120)
+        r = requests.get(url, timeout=180)
         r.raise_for_status()
         path.write_bytes(r.content)
     return json.loads(path.read_text(encoding="utf-8"))["features"]
+
+
+def _countries() -> list[dict[str, Any]]:
+    return _geojson(NATURAL_EARTH)
+
+
+def zoom_target(width: float, height: float, km_px: float | None) -> float:
+    """How far the video zooms in; must match MapView in video/src/scenes/rich.tsx."""
+    display = min(912 / width, 760 / height)
+    if km_px:
+        return min(26.0, max(2.4, 150 / (25 * km_px * display)))
+    return 4.0
+
+
+def _lines(geometry: dict[str, Any]) -> list[list[list[float]]]:
+    t, c = geometry["type"], geometry["coordinates"]
+    return {"LineString": [c], "MultiLineString": c, "Polygon": c, "MultiPolygon": [r for p in c for r in p]}.get(t, [])
+
+
+def map_detail(project, width: float, height: float, centre: tuple[float, float], km_px: float, target: float,
+               countries: list[tuple[str, dict[str, Any]]] = ()) -> dict[str, Any]:
+    """Towns (named, biggest first, spaced so labels never overlap), rivers, lakes and country names in the
+    final zoomed view, and a scale bar length. Coordinates are in the same map units as the outlines."""
+    display = min(912 / width, 760 / height)
+    screen = display * target  # map units -> pixels in the final view (the 912 x 760 box, centred on the place)
+    half_w, half_h = 456 / screen, 380 / screen
+    cx, cy = centre
+
+    def in_view(x: float, y: float, margin: float = 1.0) -> bool:
+        return abs(x - cx) <= half_w * margin and abs(y - cy) <= half_h * margin
+
+    def clear_of_boxes(x: float, y: float) -> bool:
+        """Not under the place-name box (bottom left) or the scale bar (bottom right)."""
+        sx, sy = 456 + (x - cx) * screen, 380 + (y - cy) * screen
+        return not (sx < 420 and sy > 560) and not (sx > 640 and sy > 640)
+
+    places = []
+    candidates = []
+    for f in _geojson(PLACES):
+        p = f["properties"]
+        x, y = project([p.get("longitude") or f["geometry"]["coordinates"][0], p.get("latitude") or f["geometry"]["coordinates"][1]])
+        name = p.get("name", "")
+        fits = 456 + (x - cx) * screen + 26 + 15 * len(name) < 900  # the whole label stays inside the frame
+        if in_view(x, y, 0.92) and math.hypot(x - cx, y - cy) * screen > 60 and clear_of_boxes(x, y) and fits:  # not the place itself
+            candidates.append((p.get("pop_max") or 0, name, x, y))
+    for pop, name, x, y in sorted(candidates, reverse=True):
+        if all(math.hypot(x - a, y - b) * screen > 170 for _, a, b in places) and len(places) < 7:
+            places.append((name, x, y))
+
+    def paths(url: str, closed: bool) -> list[str]:
+        out = []
+        for f in _geojson(url):
+            for line in _lines(f["geometry"]):
+                pts = [project(q) for q in line]
+                if len(pts) >= 2 and any(in_view(x, y, 1.6) for x, y in pts):
+                    out.append("M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + ("Z" if closed else ""))
+        return out
+
+    # Country names, placed over the part of each country that's in view (its own label point may be off-screen).
+    # A grid over the view; each country's name goes at the middle of its grid points (its land in view),
+    # so names sit inland, not bunched on the coast near the marker.
+    grid = [(cx + (i / 15 - 0.5) * 1.7 * half_w, cy + (j / 11 - 0.5) * 1.7 * half_h) for i in range(16) for j in range(12)]
+
+    def inside(x: float, y: float, rings: list[list[tuple[float, float]]]) -> bool:
+        hit = False
+        for ring in rings:
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+                if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                    hit = not hit
+        return hit
+
+    labels = []
+    scored = []
+    for name, feature in countries:
+        rings = [[project(q) for q in ring] for ring in _rings(feature["geometry"])]
+        rings = [r for r in rings if any(in_view(x, y, 2.0) for x, y in r[::5]) or len(r) > 2000]
+        if not rings:
+            continue
+        pts = [(x, y) for x, y in grid if clear_of_boxes(x, y) and inside(x, y, rings)]
+        if len(pts) >= 3:
+            scored.append((len(pts), name, sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)))
+    def fits(name: str, lx: float, ly: float) -> bool:
+        far_from_place = math.hypot(lx - cx, ly - cy) * screen > 70
+        clear_of_towns = all(abs(lx - a) * screen > 40 + 9 * len(name) + 8 * len(t) or abs(ly - b) * screen > 40
+                             for t, a, b in places)  # name boxes don't overlap town labels
+        return (far_from_place and clear_of_towns and clear_of_boxes(lx, ly) and in_view(lx, ly, 0.85)
+                and all(math.hypot(lx - a, ly - b) * screen > 150 for _, a, b in labels))
+
+    step = 70 / screen  # nudge a name off a town label rather than dropping it
+    for _, name, lx, ly in sorted(scored, reverse=True):  # biggest share of the view first
+        spot = next(((x, y) for x, y in ((lx, ly), (lx, ly - step), (lx, ly + step), (lx - 2 * step, ly), (lx + 2 * step, ly),
+                                        (lx, ly - 2 * step)) if fits(name, x, y)), None)
+        if spot:
+            labels.append((name, *spot))
+
+    view_km = 2 * half_w / km_px
+    scale_km = next((s for s in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if s >= view_km / 6), 1000)
+    return {"places": [{"name": n, "x": round(x, 1), "y": round(y, 1)} for n, x, y in places],
+            "countryLabels": [{"name": n.upper(), "x": round(x, 1), "y": round(y, 1)} for n, x, y in labels[:4]],
+            "rivers": paths(RIVERS, False), "lakes": paths(LAKES, True), "scaleKm": scale_km, "unitsPerKm": round(km_px, 5)}
 
 
 def _iso(props: dict[str, Any]) -> str:
@@ -96,7 +204,7 @@ def _simplify_near(points: list[tuple[float, float]], centre: tuple[float, float
     return out
 
 
-def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
+def country_map(country: str, lat: float, lon: float, with_square: bool = True) -> dict[str, Any]:
     """SVG paths for `country` (bright) and its neighbours in view (faint), plus the city's position."""
     features = _countries()
     target = [f for f in features if _iso(f["properties"]) == country.upper()]
@@ -136,15 +244,23 @@ def country_map(country: str, lat: float, lon: float) -> dict[str, Any]:
 
     neighbours = [to_path(f) for f in features if f is not target[0]]
     cx, cy = project([lon, lat])
-    return {
+    km_px = scale / 111.32
+    out = {
         "width": width,
         "height": height,
         "country": to_path(target[0]),
         "neighbours": [p for p in neighbours if p],
         "city": [round(cx, 1), round(cy, 1)],
-        "kmPx": round(scale / 111.32, 4),  # map units per km, for drawing the 25 km grid square
+        "kmPx": round(km_px, 4),  # map units per km, for drawing the 25 km grid square
         "countryName": target[0]["properties"].get("NAME", country),
     }
+    try:  # the detail is a bonus: a map without it is still a map
+        # Short names on the map: "U.A.E.", not "United Arab Emirates".
+        named = [((p["NAME"] if len(p["NAME"]) <= 12 else p.get("ABBREV") or p["NAME"]), f) for f in features if (p := f["properties"]).get("NAME")]
+        out.update(map_detail(project, width, height, (cx, cy), km_px, zoom_target(width, height, km_px if with_square else None), named))
+    except Exception as e:
+        print(f"  map detail skipped: {e}")
+    return out
 
 
 def map_scene(city: str, country: str, lat: float, lon: float, narration: str,
@@ -152,7 +268,7 @@ def map_scene(city: str, country: str, lat: float, lon: float, narration: str,
     """The "zoom to the place" scene, or None if there's no outline for the country. With square_km the
     weather grid square is drawn at true scale; without it the map just marks the place."""
     try:
-        m = country_map(country, lat, lon)
+        m = country_map(country, lat, lon, with_square=square_km is not None)
     except Exception as e:
         print(f"  map skipped: {e}")
         return None

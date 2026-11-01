@@ -107,7 +107,11 @@ export type VoicesScene = SceneBase & {
 export type MapScene = SceneBase & {
   type: "map";
   headline: string;
-  map: { width: number; height: number; country: string; neighbours: string[]; city: [number, number]; countryName: string; kmPx?: number };
+  map: {
+    width: number; height: number; country: string; neighbours: string[]; city: [number, number]; countryName: string; kmPx?: number;
+    /** Detail for the zoomed-in view: nearby towns (named), rivers, lakes, and a scale bar. */
+    places?: { name: string; x: number; y: number }[]; countryLabels?: { name: string; x: number; y: number }[]; rivers?: string[]; lakes?: string[]; scaleKm?: number; unitsPerKm?: number;
+  };
   cityLabel: string;
   coordLabel: string;
   note?: string;

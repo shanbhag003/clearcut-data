@@ -159,6 +159,10 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
   const pin = spring({ frame: frame - 40, fps, config: { damping: 10 } });
   const pulse = (frame % 30) / 30;
   const label = interpolate(frame, [64, 78], [0, 1], clamp);
+  // Detail fades in as the camera arrives, so the close-up isn't a blank box with a dot.
+  const detail = interpolate(fly, [0.5, 0.9], [0, 1], clamp);
+  const px = (n: number) => n / (display * zoom); // screen pixels -> map units at the current zoom
+  const scaleBar = m.scaleKm && m.unitsPerKm ? m.scaleKm * m.unitsPerKm * display * zoom : 0;
   return (
     <Content>
       <Headline text={scene.headline} size={84} />
@@ -176,6 +180,25 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
             ))}
             <path d={m.country} fill="rgba(243,238,227,0.2)" fillOpacity={fill} stroke={colors.ink} strokeWidth={2.4}
               vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+            {(m.lakes ?? []).map((d, i) => (
+              <path key={`l${i}`} d={d} fill="#5DB8FF" fillOpacity={0.28 * detail} stroke="#5DB8FF" strokeOpacity={0.5 * detail}
+                strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ))}
+            {(m.rivers ?? []).map((d, i) => (
+              <path key={`r${i}`} d={d} fill="none" stroke="#5DB8FF" strokeOpacity={0.7 * detail} strokeWidth={2.5}
+                strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            ))}
+            {(m.countryLabels ?? []).map((c, i) => (
+              <text key={`c${i}`} x={c.x} y={c.y} textAnchor="middle" fontFamily={fonts.mono} fontWeight={700} fontSize={px(30)}
+                letterSpacing={px(8)} fill={colors.ink} opacity={0.42 * detail}>{c.name}</text>
+            ))}
+            {(m.places ?? []).map((p, i) => (
+              <g key={`p${i}`} opacity={detail}>
+                <circle cx={p.x} cy={p.y} r={px(6)} fill={colors.ink} />
+                <text x={p.x + px(12)} y={p.y + px(9)} fontFamily={fonts.mono} fontSize={px(24)} fill={colors.ink}
+                  stroke={colors.panel} strokeWidth={px(5)} paintOrder="stroke">{p.name}</text>
+              </g>
+            ))}
             <circle cx={cx} cy={cy} r={(40 + 30 * pulse) / zoom} fill="url(#glow)" opacity={pin * (1 - pulse * 0.6) * (1 - 0.8 * boxIn)} />
             <circle cx={cx} cy={cy} r={(10 + 40 * pulse) / zoom} fill="none" stroke="var(--accent)" strokeWidth={3 / zoom} opacity={pin * (1 - pulse) * (1 - boxIn)} />
             {m.kmPx ? <rect x={cx - (square * (0.6 + 0.4 * boxIn)) / 2} y={cy - (square * (0.6 + 0.4 * boxIn)) / 2}
@@ -184,6 +207,13 @@ export const MapView: React.FC<{ scene: MapScene }> = ({ scene }) => {
             <circle cx={cx} cy={cy} r={(14 - 9 * boxIn) / zoom * pin} fill="var(--accent)" stroke={colors.bg} strokeWidth={3 / zoom} />
           </g>
         </svg>
+        {scaleBar > 20 && scaleBar < 700 ? (
+          <div style={{ position: "absolute", right: 32, bottom: 32, opacity: detail, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+            <Mono size={24} color={colors.ink}>{m.scaleKm} KM</Mono>
+            <div style={{ width: scaleBar, height: 8, borderLeft: `3px solid ${colors.ink}`, borderRight: `3px solid ${colors.ink}`,
+              borderBottom: `3px solid ${colors.ink}` }} />
+          </div>
+        ) : null}
         <div style={{ position: "absolute", right: 32, top: 28, opacity: interpolate(frame, [20, 32, 46, 56], [0, 1, 1, 0], clamp) }}>
           <Mono size={34} color={colors.ink} style={{ letterSpacing: 6 }}>{m.countryName.toUpperCase()}</Mono>
         </div>
