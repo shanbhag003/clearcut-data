@@ -86,8 +86,23 @@ export type Scene =
   | LedgerScene
   | VoicesScene
   | PointScene
-  | CustomScene;
+  | CustomScene
+  | BeatScene;
 
+/** Story mode: one beat of a reel where a single world stays on screen throughout. */
+export type BeatScene = SceneBase & {
+  type: "beat";
+  chapter: string;
+  /** Top right: a year or a date. */
+  tag: string;
+  headline: string;
+  stat?: Counter;
+  stamp?: string;
+  /** The closing question. */
+  card?: { question: string; options: string[]; follow?: string };
+  /** What the world should look like during this beat (each world defines its own fields). */
+  world?: Record<string, any>;
+};
 /** EXPLAINED: one plain-language point, with the site it was checked on. */
 export type PointScene = SceneBase & { type: "point"; kicker: string; headline: string; body: string; icon: string; source: string };
 /** AI director: a component written for this reel (video/src/custom/), drawing `fallback`'s data.
@@ -130,6 +145,9 @@ export type Storyboard = {
   brand: string;
   /** Accent colour: lime | heat | rain | ice | money. */
   theme?: string;
+  /** Story mode: the world that stays on screen (video/src/worlds), and its data. */
+  world?: string;
+  worldData?: Record<string, any>;
   /** Play the synthesised sound effects in public/sfx/. */
   sfx?: boolean;
   scenes: Scene[];

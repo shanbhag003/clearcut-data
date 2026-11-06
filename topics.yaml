@@ -86,6 +86,16 @@
     allowed_domains: ["reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "aljazeera.com", "cbsnews.com", "cnn.com", "nbcnews.com", "abcnews.go.com", "npr.org", "theguardian.com", "politico.com", "axios.com", "wikipedia.org", "thehindu.com", "indianexpress.com", "hindustantimes.com", "ndtv.com", "livemint.com", "economictimes.indiatimes.com", "business-standard.com", "thenationalnews.com", "pib.gov.in", "mea.gov.in", "eia.gov", "iea.org", "centcom.mil", "defense.gov", "state.gov", "whitehouse.gov", "un.org", "oilprice.com", "cnbc.com", "foxnews.com", "boereport.com"]
     brief: "A neutral, factual explainer for an Indian audience, as of the day of research. Established news outlets, Wikipedia, government and agency pages only (other sites are rejected by code). Exactly five points, in this order: (1) November 3 is the US midterm election day, not a war deadline; President Trump has said any new strikes would wait until after the vote, and reports say Gulf states were warned of a possible offensive after it. (2) How the war began (US and Israeli strikes on 28 February 2026). (3) The ceasefire and why it broke down (April ceasefire, June memorandum, July collapse after ship attacks in the Strait of Hormuz). (4) Where it is now: the US naval blockade, attacks on shipping, and the latest peace proposal (e.g. from Qatar) and Iran's response. (5) What it means for India: how much of India's cooking gas (LPG) or oil comes through the Strait of Hormuz. key_numbers (2-3 amounts, never dates): Brent crude's rise since the war began (%), the value of Iranian oil exports halted by the blockade (USD billion), the share of India's LPG imports through Hormuz (%). No death tolls (estimates conflict). analogy: null (this is a war, not an idea to simplify). one_liner: neutral, no side is right or wrong. Neutral wording throughout: no blame, no predictions. location: the Strait of Hormuz (country IR, lat 26.57, lon 56.25)."
 
+# STORY mode, the new format. Research checked 6 Nov: every beat found word for word on its source page.
+- id: super-el-nino-2026
+  recipe: story
+  priority: 7
+  claim: "Has a super El Nino like this happened before, what happened after, and will Earth recover?"
+  params:
+    claim: "Has a super El Nino like this happened before, what happened after, and will Earth recover?"
+    world: PacificBasin
+    allowed_domains: ["noaa.gov", "climate.gov", "nasa.gov", "wmo.int", "ipcc.ch", "nih.gov", "wikipedia.org", "weather.com", "aa.com.tr", "earthsky.org", "reuters.com", "apnews.com", "bbc.com"]
+
 - id: nyc-weekend-rain
   recipe: weather_days
   claim: Does it really rain more on weekends in New York?

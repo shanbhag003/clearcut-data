@@ -34,6 +34,9 @@ class RecipeResult:
     illustration: str | None = None
     # The place the claim is about, e.g. "Mumbai, India", so the illustration and its check get it right.
     place: str = ""
+    # Story mode: the world that stays on screen (video/src/worlds) and its data.
+    world: str | None = None
+    world_data: dict[str, Any] = field(default_factory=dict)
     # Raw inputs for the independent checks in verify.py. Never saved with the draft.
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -60,4 +63,4 @@ def run_recipe(name: str, params: dict[str, Any]) -> RecipeResult:
     return _REGISTRY[name](params)
 
 
-from . import after_rain, climate_then_now, explainer, sourced_claim, tradeoff, weather_days  # noqa: E402,F401  (register themselves)
+from . import after_rain, climate_then_now, explainer, sourced_claim, story, tradeoff, weather_days  # noqa: E402,F401  (register themselves)

@@ -22,12 +22,13 @@ const cover = await selectComposition({ serveUrl, id: "Cover", inputProps });
 const TAIL = 12;
 let start = 0;
 for (const [i, scene] of inputProps.scenes.entries()) {
-  const frames = (scene.durationInFrames ?? 108) + TAIL;
+  const tail = scene.type === "beat" ? 4 : TAIL; // must match BEAT_TAIL in story/StoryReel.tsx
+  const frames = (scene.durationInFrames ?? 108) + tail;
   await renderStill({
     composition: reel,
     serveUrl,
     inputProps,
-    frame: start + frames - TAIL,
+    frame: start + frames - tail,
     output: path.join(outDir, "frames", `scene-${i}.png`),
     imageFormat: "png",
     scale: 0.5,

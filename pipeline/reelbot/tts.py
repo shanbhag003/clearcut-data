@@ -195,6 +195,8 @@ PRONUNCIATIONS: dict[str, str] = {
     "Saidongar": "sˈaɪdˌɔŋɡəɹ",  # SAI-dong-ur
     "Raigad": "ɹˈaɪɡʌd",  # RAI-gud
     "Pawar": "pəwˈɑɹ",  # puh-WAAR
+    "Niño": "nˈiːnjoʊ",  # NEEN-yo (default: NIGH-no)
+    "Niña": "nˈiːnjə",  # NEEN-yuh
     "Ghats": "ɡˈɑts",  # GAATS, as in the Western Ghats (default: gats, rhyming with hats)
     "Ghat": "ɡˈɑt",
     "Sahyadri": "səhjˈɑdɹi",  # suh-HYAA-dree

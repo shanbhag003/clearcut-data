@@ -100,7 +100,7 @@ class Guardrails(unittest.TestCase):
         pkg = Package("Question?", ["#a", "#b"])
         ig = build_caption(r, pkg, "EXPLAINED #001")
         self.assertLessEqual(len(ig), 2200)
-        self.assertTrue(ig.endswith("#a #b"))  # label and hashtags always survive
+        self.assertTrue(ig.endswith("#a #b #science #mythbusting"))  # label and hashtags always survive
         self.assertIn("Sources: example.org", ig)  # site names on Instagram, not 150-character links
         self.assertNotIn("https://", ig)
         yt = build_caption(r, pkg, "EXPLAINED #001", full_links=True)
@@ -366,6 +366,37 @@ class Names(unittest.TestCase):
             finally:
                 tts.PRONUNCIATIONS.clear()
                 tts.PRONUNCIATIONS.update(saved)
+
+
+class Story(unittest.TestCase):
+    def _research(self):
+        url = "https://example.org/nino"
+        return url, {"facts": [{"id": "peak", "label": "Peak", "value": 2.4, "unit": "C", "url": url, "quote": "peak"}],
+                     "beats": [{"chapter": "Q", "tag": "NOW", "headline": "A *question*?", "narration": "Has it happened?", "open": True, "world": {"warm": 0}},
+                               {"chapter": "P", "tag": "1982", "headline": "A *record*", "narration": "It hit 2.4 degrees.", "refs": ["peak"], "url": url,
+                                "quote": "q", "stat": {"ref": "peak", "label": "x", "decimals": 1}},
+                               {"chapter": "P", "tag": "1997", "headline": "Worse", "narration": "It hit 9.9 degrees.", "refs": ["peak"], "url": url, "quote": "q"},
+                               {"chapter": "P", "tag": "2000", "headline": "A blog", "narration": "No numbers.", "url": "https://blog.example.net/x", "quote": "q"}]}
+
+    def test_only_checked_beats_survive(self):
+        from unittest import mock
+
+        from reelbot.recipes import story
+
+        url, research = self._research()
+        with mock.patch.object(story, "verify_quote", return_value=(True, "verified")), \
+             mock.patch("reelbot.recipes.sourced_claim.verify_fact", return_value=(True, "verified")):
+            *_, beats, checks = story._check(research, ["example.org"])
+        self.assertEqual([b["tag"] for b in beats], ["NOW", "1982"])  # a number with no source, and a blog, are dropped
+        self.assertEqual({c["why"] for c in checks if not c["ok"]},
+                         {"uses a number that isn't one of its verified facts", "not an allowed source for this topic"})
+
+    def test_ideas_and_caption_stay_in_the_niche(self):
+        from reelbot.caption import _tags
+        from reelbot.ideas import NICHE_RECIPES
+
+        self.assertNotIn("weather_days", NICHE_RECIPES)
+        self.assertEqual(_tags(["#elnino", "#science", "#a", "#b", "#c"]), ["#elnino", "#a", "#b", "#science", "#mythbusting"])
 
 
 class ImageBudget(unittest.TestCase):

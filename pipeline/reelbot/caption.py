@@ -16,6 +16,9 @@ from .recipes import RecipeResult
 from .writer import Package
 
 INSTAGRAM_LIMIT = 2200
+# The same words and tags on every post, so Instagram learns what the account is about.
+TAGLINE = "Myths of the universe, tested with science."
+NICHE_TAGS = ["#science", "#mythbusting"]
 VERDICT_MARK = {"TRUE": "✅", "MOSTLY TRUE": "✅", "MYTH": "❌", "INCONCLUSIVE": "🤔", "TRADE-OFF": "⚖️", "EXPLAINED": "📘"}
 
 
@@ -41,6 +44,12 @@ def _sources(sources: list[str], full_links: bool) -> str:
     return ("Sources:\n" + "\n".join(out)) if full_links else ("Sources: " + ", ".join(out))
 
 
+def _tags(topical: list[str]) -> list[str]:
+    """Up to five: the topic's own three, then the niche's two."""
+    out = [t for t in topical if t.lower() not in NICHE_TAGS][:3]
+    return out + NICHE_TAGS
+
+
 def build_caption(result: RecipeResult, package: Package, label: str, full_links: bool = False) -> str:
     """Never cut mid-line: if it's too long, the last "How we checked" lines go first, then the last
     limits. The verdict, sources, AI note, label and hashtags always fit."""
@@ -59,8 +68,8 @@ def build_caption(result: RecipeResult, package: Package, label: str, full_links
             section("Limits", limits),
             _sources(result.sources, full_links),
             "All numbers are computed from the data, not by AI. AI voiceover.\nSpot a mistake? Tell us in the comments 👇",
-            f"{label} · {config.BRAND}",
-            " ".join(package.hashtags),
+            f"{TAGLINE}\n{label} · {config.BRAND}",
+            " ".join(_tags(package.hashtags)),
         ]
         return "\n\n".join(p for p in parts if p)
 

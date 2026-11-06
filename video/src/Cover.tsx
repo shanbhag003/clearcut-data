@@ -6,7 +6,7 @@ import type { Storyboard } from "./types";
 
 /** The reel's cover on the profile grid: the claim, big, with a reason to tap. */
 export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => {
-  const hook = scenes.find((s) => s.type === "hook");
+  const hook = scenes.find((s) => s.type === "hook" || s.type === "beat");
   const headline = hook && "headline" in hook ? hook.headline : "";
   const image = hook && hook.type === "hook" ? hook.image : undefined;
   return (

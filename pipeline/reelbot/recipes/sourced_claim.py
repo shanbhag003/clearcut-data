@@ -148,6 +148,13 @@ def _fetch(url: str) -> str:
     """The page's HTML. PMC refuses automated readers (403), so its open-access papers are read through
     Europe PMC, the official mirror, which serves the same full text to scripts."""
     headers = {"User-Agent": "clearcut.data fact-check (clearcut.data.003@gmail.com)"}
+    # PubMed answers scripts with a "cookies must be enabled" page, intermittently; NCBI's service is reliable.
+    pm = re.search(r"pubmed\.ncbi\.nlm\.nih\.gov/(\d+)", url)
+    if pm:
+        r = requests.get(f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={pm.group(1)}&rettype=abstract&retmode=text",
+                         timeout=45, headers=headers)
+        if r.ok and len(r.text) > 200:
+            return r.text
     m = _PMC_ID.search(url)
     if m:
         pmc = m.group(1).upper()

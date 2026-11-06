@@ -317,8 +317,8 @@ def _citations(raw: dict[str, Any]) -> Check:
 
 
 RECOUNT = {"after_rain": _recount_after_rain, "climate_then_now": _recount_climate, "weather_days": _recount_weather_days, "sourced_claim": _recount_sourced,
-           "tradeoff": _recount_sourced, "explainer": _recount_sourced}
-STATION = {"climate_then_now": _station_climate, "weather_days": _station_weather_days, "sourced_claim": _citations, "tradeoff": _citations, "explainer": _citations}
+           "tradeoff": _recount_sourced, "explainer": _recount_sourced, "story": _recount_sourced}
+STATION = {"climate_then_now": _station_climate, "weather_days": _station_weather_days, "sourced_claim": _citations, "tradeoff": _citations, "explainer": _citations, "story": _citations}
 
 
 def run_checks(recipe: str, result: RecipeResult) -> list[dict[str, Any]]:

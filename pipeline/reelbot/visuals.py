@@ -286,6 +286,44 @@ def map_scene(city: str, country: str, lat: float, lon: float, narration: str,
     }
 
 
+# ---------------------------------------------------------------- story-mode worlds
+
+
+def world_data(world: str, values: dict[str, float], research: dict[str, Any]) -> dict[str, Any]:
+    """Geography and verified numbers for a world in video/src/worlds."""
+    return {"PacificBasin": _pacific}.get(world, lambda *_: {})(values, research)
+
+
+def _pacific(values: dict[str, float], research: dict[str, Any]) -> dict[str, Any]:
+    """The tropical Pacific as a 1040 x 560 board, from India round to South America."""
+    lon0, lon1, lat0, lat1, w, h = 62.0, 292.0, 40.0, -40.0, 1040, 560
+
+    def xy(lon: float, lat: float) -> tuple[float, float]:
+        return ((lon % 360 - lon0) / (lon1 - lon0) * w, (lat0 - lat) / (lat0 - lat1) * h)
+
+    land = []
+    for f in _countries():
+        for ring in _rings(f["geometry"]):
+            if len(ring) < 12:
+                continue
+            lons = [p[0] % 360 for p in ring]
+            lats = [p[1] for p in ring]
+            if max(lats) < lat1 or min(lats) > lat0 or max(lons) - min(lons) > 200:  # off the board, or wraps the world
+                continue
+            if max(lons) < lon0 or min(lons) > lon1:
+                continue
+            step = max(1, len(ring) // 260)
+            land.append("M" + "L".join(f"{x:.0f},{y:.0f}" for x, y in (xy(*p) for p in ring[::step])) + "Z")
+    towers = [t for t in research.get("pillars", []) if t.get("ref") in values]
+    return {
+        "land": land,
+        "pins": [{"id": str(p["id"]), "x": round(xy(float(p["lon"]), float(p["lat"]))[0]), "y": round(xy(float(p["lon"]), float(p["lat"]))[1]),
+                  "label": str(p.get("label", "")), "sub": str(p.get("sub", ""))} for p in research.get("pins", [])],
+        # In a row across the open eastern Pacific, front to back as the camera sees them.
+        "pillars": [{"label": str(t.get("label", "")), "value": round(values[t["ref"]], 1), "x": 400 + 190 * i, "y": 360 - 18 * i} for i, t in enumerate(towers)],
+    }
+
+
 # ---------------------------------------------------------------- illustration
 
 SUBJECT_PROMPT = """Write the subject of an illustration that opens a short video about {place}.

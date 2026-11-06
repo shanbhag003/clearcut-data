@@ -277,5 +277,7 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
       return <Point scene={scene} />;
     case "custom":
       return <CustomView scene={scene} />;
+    case "beat":
+      return null; // drawn by StoryReel
   }
 };

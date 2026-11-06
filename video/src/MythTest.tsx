@@ -4,6 +4,7 @@ import type { CalculateMetadataFunction } from "remotion";
 import { Captions } from "./components/Captions";
 import { Background, Header } from "./components/common";
 import { SceneView } from "./scenes";
+import { beatFrames, StoryReel } from "./story/StoryReel";
 import { FPS, themeStyle } from "./theme";
 import type { Scene, Storyboard } from "./types";
 
@@ -11,7 +12,8 @@ const DEFAULT_SCENE_FRAMES = 4 * FPS;
 // Narration ends, then the scene holds briefly before cutting.
 const TAIL_FRAMES = 12;
 
-const sceneFrames = (scene: Scene) => (scene.durationInFrames ?? DEFAULT_SCENE_FRAMES - TAIL_FRAMES) + TAIL_FRAMES;
+const sceneFrames = (scene: Scene) =>
+  scene.type === "beat" ? beatFrames(scene) : (scene.durationInFrames ?? DEFAULT_SCENE_FRAMES - TAIL_FRAMES) + TAIL_FRAMES;
 
 export const calculateMythTestMetadata: CalculateMetadataFunction<Storyboard> = ({ props }) => ({
   durationInFrames: props.scenes.reduce((sum, s) => sum + sceneFrames(s), 0),
@@ -56,7 +58,9 @@ const SceneShell: React.FC<{ scene: Scene; frames: number; index: number; sfx: b
   );
 };
 
-export const MythTest: React.FC<Storyboard> = ({ brand, scenes, theme, sfx = false }) => {
+export const MythTest: React.FC<Storyboard> = (props) => {
+  if (props.world) return <StoryReel {...props} />;
+  const { brand, scenes, theme, sfx = false } = props;
   let from = 0;
   return (
     <AbsoluteFill style={themeStyle(theme)}>

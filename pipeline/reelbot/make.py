@@ -62,7 +62,8 @@ def _voice(draft_id: str, scenes: list[dict[str, Any]]) -> None:
     for i, scene in enumerate(scenes):
         frames = speak(scene["narration"], run_dir / f"scene-{i}.wav")
         scene["audio"] = f"runs/{draft_id}/scene-{i}.wav"
-        scene["durationInFrames"] = max(frames, MIN_SCENE_FRAMES)
+        # Story beats run at the voice's pace; template scenes need time for their animations.
+        scene["durationInFrames"] = max(frames, 40 if scene["type"] == "beat" else MIN_SCENE_FRAMES)
 
 
 def _render(storyboard: dict[str, Any], out_dir: Path, stills_only: bool = False) -> None:
@@ -193,6 +194,8 @@ def produce(
         if s["type"] == "cta":
             s["follow"] = f"FOLLOW {config.HANDLE.upper()}"
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
+    if result.world:
+        storyboard.update(world=result.world, worldData=result.world_data)
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)
@@ -216,8 +219,10 @@ def produce(
         _render(dict(storyboard, scenes=candidate), out_dir, stills_only=True)
         return out_dir / "frames"
 
-    scenes, directed = director.direct(draft_id, scenes, topic["claim"], result.format, result.theme,
-                                       state.get("director_history", []), stills, previous, log)
+    directed: dict[str, Any] = {"idea": "", "scenes": {}}
+    if not result.world:  # a story's world is already designed for it
+        scenes, directed = director.direct(draft_id, scenes, topic["claim"], result.format, result.theme,
+                                           state.get("director_history", []), stills, previous, log)
     storyboard["scenes"] = scenes
     try:
         _render(storyboard, out_dir)
