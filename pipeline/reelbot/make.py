@@ -18,6 +18,7 @@ from . import config, director, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
+from .recipes.story import myth_first
 from .reviewer import review_frames, review_illustration, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
@@ -142,6 +143,7 @@ def produce(
     previous: dict[str, Any] | None = None,
     params_changed: bool = False,
 ) -> tuple[dict[str, Any], Path]:
+    topic["recipe"] = daily_recipe(topic)
     result = run_recipe(topic["recipe"], topic.get("params", {}))
     # Before any writing: recount the numbers independently (raises on mismatch) and
     # cross-check against real weather stations. Passing checks add a line to the caption.
@@ -173,6 +175,8 @@ def produce(
 
     # Full forms from here on: on screen, in the voice and in the caption.
     scenes = spell_out_scene(scenes)
+    if result.world:
+        scenes[0] = myth_first(scenes[0])  # the wording pass may not drop what's being tested
     result.method = [spell_out(x) for x in result.method]
     result.limitations = [spell_out(x) for x in result.limitations]
     result.key_numbers = [spell_out(x) for x in result.key_numbers]
@@ -300,6 +304,14 @@ def _save_and_send(store, draft: dict[str, Any], out_dir: Path, notify: bool,
 ALL_PLATFORMS = ("instagram", "youtube")
 
 
+def daily_recipe(topic: dict[str, Any]) -> str:
+    """Science claims are told in story mode, unless they already have research in the older format.
+    Data recipes, and explainers about people or companies, keep their own templates."""
+    if topic["recipe"] == "sourced_claim" and not topic.get("params", {}).get("research"):
+        return "story"
+    return topic["recipe"]
+
+
 def draft_waiting(now: dt.datetime | None = None) -> str | None:
     """Why the daily run should make nothing today, or None. One reel a day:
     - a draft was already made today (UTC), e.g. by a late GitHub backup run after the Cloudflare one;
@@ -353,7 +365,7 @@ def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str,
     def record(s: dict[str, Any]) -> None:
         s["counter"] = max(s.get("counter", 0), number)
         saved = s.setdefault("topics", {}).setdefault(topic["id"], topic)
-        saved.update(status="drafted", draft=draft_id, params=topic.get("params", {}))  # incl. any research
+        saved.update(status="drafted", draft=draft_id, recipe=topic["recipe"], params=topic.get("params", {}))  # incl. any research
         if draft.get("director", {}).get("idea"):  # so the next reels pick different ideas
             s["director_history"] = (s.get("director_history", []) + [
                 {"draft": draft_id, "topic": topic["claim"], "idea": draft["director"]["idea"]}])[-director.HISTORY:]

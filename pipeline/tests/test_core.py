@@ -395,7 +395,7 @@ class Story(unittest.TestCase):
         from reelbot.caption import _tags
         from reelbot.ideas import NICHE_RECIPES
 
-        self.assertNotIn("weather_days", NICHE_RECIPES)
+        self.assertEqual(NICHE_RECIPES, ("story",))  # no city weather, no politics
         self.assertEqual(_tags(["#elnino", "#science", "#a", "#b", "#c"]), ["#elnino", "#a", "#b", "#science", "#mythbusting"])
 
 
@@ -481,6 +481,40 @@ class SharedState(unittest.TestCase):
             stale["drafts"]["h002"] = "pending_review"  # ...and the render finishes
             update_state(store, lambda s: s["drafts"].update(h002="pending_review"))
             self.assertEqual(store.get_json("state.json")["drafts"], {"h001": "dropped", "h002": "pending_review"})
+
+
+class StoryDirection(unittest.TestCase):
+    def test_the_first_beat_says_what_is_being_tested(self):
+        from reelbot.recipes.story import myth_first
+        scene = myth_first({"chapter": "THE QUESTION", "headline": "Black holes: *vacuum cleaners*?"})
+        self.assertEqual(scene["chapter"], "THE MYTH")
+        self.assertEqual(scene["headline"], "The myth: Black holes: *vacuum cleaners*")
+        self.assertEqual(myth_first({"headline": "The myth: *Earth heals*"})["headline"], "The myth: *Earth heals*")
+
+    def test_callouts_never_cover_a_number_or_stamp_and_stay_few(self):
+        from reelbot.recipes.story import MAX_CALLOUTS, _tidy_world
+        label = {"callout": {"label": "x"}}
+        scenes = [{"tag": "TODAY", "world": dict(label), **extra} for extra in ({"stat": {"value": 1}}, {"stamp": "MYTH"}, *[{}] * 6)]
+        _tidy_world(scenes)
+        self.assertNotIn("callout", scenes[0]["world"])
+        self.assertNotIn("callout", scenes[1]["world"])
+        self.assertEqual(sum("callout" in s["world"] for s in scenes), MAX_CALLOUTS)
+        self.assertEqual({s["tag"] for s in scenes}, {""})  # a tag that never changes says nothing
+
+    def test_science_claims_become_stories_but_others_keep_their_recipe(self):
+        from reelbot.make import daily_recipe
+        self.assertEqual(daily_recipe({"recipe": "sourced_claim", "params": {"claim": "x"}}), "story")
+        self.assertEqual(daily_recipe({"recipe": "sourced_claim", "params": {"research": {"facts": []}}}), "sourced_claim")
+        for keep in ("explainer", "tradeoff", "weather_days", "story"):
+            self.assertEqual(daily_recipe({"recipe": keep, "params": {}}), keep)
+
+    def test_a_reel_can_choose_any_world(self):
+        from pathlib import Path
+        from reelbot.recipes.story import RESEARCH_PROMPT, WORLDS
+        index = (Path(__file__).parents[2] / "video/src/worlds/index.ts").read_text(encoding="utf-8")
+        for world in WORLDS:
+            self.assertIn(world, index)
+            self.assertIn(f'"{world}"', RESEARCH_PROMPT)
 
 
 if __name__ == "__main__":

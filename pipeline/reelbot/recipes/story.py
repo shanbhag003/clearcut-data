@@ -22,6 +22,9 @@ Topic: "{claim}"
 {brief}
 Use web search. Prefer primary sources (NOAA, NASA, WMO, IPCC, peer-reviewed papers), then Wikipedia and major outlets.
 
+The first beat must state the myth outright, in words anyone gets: its chapter is "THE MYTH", its headline starts "The
+myth:" and so does its narration. Viewers must know from the first second what is being tested. The last factual beat answers it, with a stamp: MYTH, TRUE or ONLY PARTLY.
+
 The reel is 12-16 short beats, each 2-4 seconds when spoken. A beat changes the headline every time, so write like a
 great documentary trailer: short, concrete, one idea per beat, each making you want the next. Group beats into 4-6
 chapters. Lead with the surprise. Be accurate above all: if the honest answer is "partly", say so.
@@ -37,10 +40,26 @@ Rules:
   containing the number. Formulas may use fact ids, numbers, + - * / and parentheses.
 - stamp: optional, at most 3 words, used on at most 3 beats, for the moments that should land hardest.
 
+
+Pick the one world the whole reel happens in, and direct it: "world" on each beat says what's on screen. Change it on
+every beat, so the camera is always going somewhere. Show what the narration is talking about.
+A callout names something on screen. Use at most 4 in a reel, never on a beat with a stat or stamp, and never repeat the
+headline in it.
+- "EarthGlobe" (Earth, climate, oceans, places). Fields: lon, lat, zoom (0.95 whole planet to 1.8 close), heat 0-1 and
+  warm 0-1 (a heat mass on the equator, 0 = west Pacific, 1 = South America), cool 0-1 (cold tongue in the east
+  Pacific), winds 0-1, spikes (how many of "pillars" stand), pins (ids from "pins"), highlight (a country's English name).
+- "Cosmos" (space, gravity, time, light, physics). Fields: focus (sun | mercury | venus | earth | moon | mars | jupiter |
+  saturn | blackhole), zoom (1 = solar system, 4 = close up), orbits 0-1, grid 0-1 (warped space-time around the focus),
+  pull 0-1 (matter falling in), swap 0-1 (the Sun replaced by a black hole of the same weight), callout {{"label": "...", "sub": "2-4 words"}}.
+- "HumanBody" (the body, brain, health, life). Fields: focus (whole | brain | eyes | heart | lungs | gut | muscle | bone |
+  blood | skin), flow 0-1 (blood moving), lens 0 or 1 (a microscope lens opens over the body; set one of these to show what's in
+  it: red 1 for red blood cells, bacteria 1, neurons 1, or red and bacteria together to compare them), callout {{"label": "...", "sub": "2-4 words"}}.
+
 Return JSON only:
-{{"facts": [{{"id": "snake_case", "label": "short label", "value": number, "unit": "...", "url": "https://...", "quote": "exact words"}}],
+{{"world": "EarthGlobe" | "Cosmos" | "HumanBody",
+ "facts": [{{"id": "snake_case", "label": "short label", "value": number, "unit": "...", "url": "https://...", "quote": "exact words"}}],
  "calculations": [{{"id": "snake_case", "label": "short label", "formula": "...", "unit": "..."}}],
- "beats": [{{"chapter": "THE QUESTION", "tag": "a year, or TODAY", "headline": "...", "narration": "...", "refs": ["fact_id"],
+ "beats": [{{"chapter": "THE QUESTION", "tag": "one word for where we are: a year, place, or body part", "headline": "...", "narration": "...", "refs": ["fact_id"],
             "url": "https://...", "quote": "exact words", "open": false,
             "stat": {{"ref": "id", "label": "SHORT LABEL", "prefix": "", "suffix": "", "decimals": 0}} or null,
             "stamp": "..." or null, "world": {{...what the world shows during this beat...}}}}],
@@ -52,6 +71,33 @@ Return JSON only:
  "limitations": ["one short honest caveat", "another"],
  "theme": "lime" | "heat" | "rain" | "ice" | "money",
  "hashtags": ["#..."]}}"""
+
+
+WORLDS = ("EarthGlobe", "Cosmos", "HumanBody")  # video/src/worlds
+MAX_CALLOUTS = 4
+
+
+def myth_first(scene: dict[str, Any]) -> dict[str, Any]:
+    """The first thing on screen says what's being tested, whatever the research or the writer called it."""
+    head = str(scene.get("headline", ""))
+    if "myth" not in head.lower():
+        head = "The myth: " + head.rstrip(" ?")
+    return {**scene, "chapter": "THE MYTH", "headline": head}
+
+
+def _tidy_world(scenes: list[dict[str, Any]]) -> None:
+    """Labels only where they add something: none over a stat or stamp, a few at most. A tag that never changes says nothing."""
+    left = MAX_CALLOUTS
+    for s in scenes:
+        if not s["world"].get("callout"):
+            continue
+        if left and not s.get("stat") and not s.get("stamp"):
+            left -= 1
+        else:
+            s["world"] = {k: v for k, v in s["world"].items() if k != "callout"}
+    if len({s["tag"] for s in scenes}) == 1:
+        for s in scenes:
+            s["tag"] = ""
 
 
 def _check(r: dict[str, Any], allowed: list[str] | None) -> tuple[dict, list, dict, dict, list, list]:
@@ -93,9 +139,9 @@ def _check(r: dict[str, Any], allowed: list[str] | None) -> tuple[dict, list, di
 
 @recipe(
     "story",
-    "A science story told in short beats over one 3D world that stays on screen, e.g. 'Has a super El Nino happened "
-    "before, and will Earth recover?'. Every beat is checked word for word at its source. "
-    "params: claim (the question, str), world (a world in video/src/worlds), optional hook, brief, allowed_domains.",
+    "A science myth told in short beats over one 3D world that stays on screen (Earth, space or the human body), e.g. "
+    "'Do black holes suck things in?'. Every beat is checked word for word at its source. "
+    "params: claim (the myth or question, str), optional brief, allowed_domains.",
 )
 def story(params: dict[str, Any]) -> RecipeResult:
     from .. import visuals
@@ -133,16 +179,20 @@ def story(params: dict[str, Any]) -> RecipeResult:
             scene["stat"] = {"value": round(values[st["ref"]], int(st.get("decimals") or 0)), "decimals": int(st.get("decimals") or 0),
                              "prefix": str(st.get("prefix") or ""), "suffix": str(st.get("suffix") or ""), "label": str(st.get("label", "")).upper()}
         scenes.append(scene)
+    scenes[0] = myth_first(scenes[0])
+    _tidy_world(scenes)
     close = r.get("closing") or {}
     # The closing beat flies back to the opening shot, so the reel loops seamlessly.
-    last_world = dict(scenes[0]["world"]) if scenes else {}
+    last_world = {k: v for k, v in scenes[0]["world"].items() if k != "callout"}
     scenes.append({"type": "beat", "chapter": "YOUR TURN", "tag": "NEXT", "headline": "Follow for more *science myths*",
                    "narration": str(close.get("question") or "Which myth should we test next?") + " Comment below.",
                    "card": {"question": str(close.get("question") or "Which myth should we test next?"),
                             "options": [str(o) for o in (close.get("options") or [])][:3], "follow": f"FOLLOW {config.HANDLE.upper()}"},
                    "world": last_world})
 
-    world = params.get("world")
+    world = params.get("world") or r.get("world")
+    if world not in WORLDS:
+        world = "Cosmos"
     world_data = visuals.world_data(world, values, r) if world else {}
 
     fact_sheet = {f"{v['label']} ({v.get('unit', '')})".replace(" ()", ""): f"{_fmt(values[k])} — {urlparse(v['url']).netloc}" for k, v in facts.items()}
@@ -174,7 +224,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
         + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]
         + [f"Every statement in the video was checked word for word on its source page ({sum(c['ok'] for c in beat_checks)} of {len(beat_checks)})"],
         limitations=[str(x) for x in (r.get("limitations") or []) if not re.search(r"\d", str(x))][:3]
-        + ["Figures are the published ones at the time of posting; forecasts can change."],
+        + ["Figures are the published ones at the time of posting" + ("; forecasts can change." if "forecast" in str(beats).lower() else ".")],
         format="EXPLAINED",
         theme=theme,
         illustration=None,  # the world is the visual

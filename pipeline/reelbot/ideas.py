@@ -15,7 +15,7 @@ from .store import get_store
 # idea stays inside it: no city weather, no politics, no celebrity or business stories.
 NICHE = """Myths about the universe, tested with science: space and black holes, Earth and its climate, physics,
 time, the oceans, life and evolution, the human body and brain."""
-NICHE_RECIPES = ("sourced_claim", "explainer")
+NICHE_RECIPES = ("story",)
 
 PROMPT = """You find popular beliefs about how the universe works that people repeat but rarely check, for a short-video
 science channel. Its niche, and the only subject area you may propose from:
@@ -31,7 +31,6 @@ Each must be settled by published science with numbers. Avoid these existing top
 
 Return JSON: {{"topics": [{{"id": "kebab-case-id", "recipe": "...", "claim": "question as people would say it",
 "params": {{...}}, "why": "one line on why people will argue about it"}}]}}
-In params you may add "hook": the claim as a short headline with the key phrase wrapped in *asterisks*.
 """
 
 

@@ -1,7 +1,9 @@
 // Worlds for story mode: the one model that stays on screen for a whole reel.
 import type React from "react";
 import type { BeatScene } from "../types";
+import { Cosmos } from "./Cosmos";
 import { EarthGlobe } from "./EarthGlobe";
+import { HumanBody } from "./HumanBody";
 
 export type WorldProps = {
   beats: BeatScene[];
@@ -14,4 +16,4 @@ export type WorldProps = {
   data: Record<string, any>;
 };
 
-export const WORLDS: Record<string, React.FC<WorldProps>> = { EarthGlobe };
+export const WORLDS: Record<string, React.FC<WorldProps>> = { EarthGlobe, Cosmos, HumanBody };
