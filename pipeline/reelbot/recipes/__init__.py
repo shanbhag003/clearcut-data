@@ -37,6 +37,9 @@ class RecipeResult:
     # Story mode: the world that stays on screen (video/src/worlds) and its data.
     world: str | None = None
     world_data: dict[str, Any] = field(default_factory=dict)
+    # What people would search for ("Black hole"), and the reel's ask to pass it on.
+    subject: str = ""
+    share: str = ""
     # Raw inputs for the independent checks in verify.py. Never saved with the draft.
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 

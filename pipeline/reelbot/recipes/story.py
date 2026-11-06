@@ -63,7 +63,10 @@ Return JSON only:
             "url": "https://...", "quote": "exact words", "open": false,
             "stat": {{"ref": "id", "label": "SHORT LABEL", "prefix": "", "suffix": "", "decimals": 0}} or null,
             "stamp": "..." or null, "world": {{...what the world shows during this beat...}}}}],
- "closing": {{"question": "a question that invites comments", "options": ["short", "short", "short"]}},
+ "subject": "the topic in 1-3 plain words people would search for, e.g. Black hole",
+ "closing": {{"pass_on": "one short, surprising line about the answer that people will want to repeat to a friend, no numbers, true to the verdict",
+             "share": "Send this to a friend who ... (fit the answer: 'still believes it' for a myth, 'doesn't believe it' if it's true)",
+             "question": "a question that invites comments", "options": ["short", "short", "short"]}},
  "pillars": [{{"label": "SHORT", "ref": "id"}}],
  "pins": [{{"id": "short_id", "lat": number, "lon": number, "label": "place", "sub": "2-4 words, no numbers"}}],
  "analogy": "the one simple picture the reel uses, e.g. the ocean has a fever",
@@ -75,6 +78,42 @@ Return JSON only:
 
 WORLDS = ("EarthGlobe", "Cosmos", "HumanBody")  # video/src/worlds
 MAX_CALLOUTS = 4
+SHARE_MYTH = "Send this to a friend who still believes it."
+SHARE_TRUE = "Send this to a friend who doesn't believe it."
+SHARE_OTHER = "Send this to a friend who should see this."
+
+
+def share_line(result: RecipeResult) -> str:
+    """The ask at the end of a reel, which has to make sense with its answer."""
+    if result.share:
+        return result.share
+    if result.world or result.verdict == "MYTH":
+        return SHARE_MYTH
+    return SHARE_TRUE if result.verdict in ("TRUE", "MOSTLY TRUE") else SHARE_OTHER
+
+
+def share_last(scenes: list[dict[str, Any]], line: str) -> list[dict[str, Any]]:
+    """Every reel ends by asking people to pass it on, whatever the wording pass did to the ending."""
+    last = scenes[-1]
+    if last.get("type") not in ("beat", "cta"):
+        return scenes
+    words = line.rstrip(".").split(" who ", 1)
+    head = f"{words[0]} *who {words[1]}*" if len(words) == 2 else f"*{line.rstrip('.')}*"
+    said = str(last.get("narration", ""))
+    return [*scenes[:-1], {**last, "headline": head, "narration": said if "send this" in said.lower() else f"{line} Or comment below."}]
+
+
+def _pass_on(close: dict[str, Any], one_liner: str) -> str:
+    """A line worth repeating. Closings aren't source-checked, so they can't carry numbers."""
+    for line in (str(close.get("pass_on") or "").strip(), one_liner.strip()):
+        if line and len(line.split()) <= 14 and not re.search(r"\d", line):
+            return line
+    return ""
+
+
+def _share(close: dict[str, Any]) -> str:
+    line = str(close.get("share") or "").strip()
+    return line if line.lower().startswith("send this to a friend") and len(line.split()) <= 14 and not re.search(r"\d", line) else ""
 
 
 def myth_first(scene: dict[str, Any]) -> dict[str, Any]:
@@ -184,8 +223,10 @@ def story(params: dict[str, Any]) -> RecipeResult:
     close = r.get("closing") or {}
     # The closing beat flies back to the opening shot, so the reel loops seamlessly.
     last_world = {k: v for k, v in scenes[0]["world"].items() if k != "callout"}
-    scenes.append({"type": "beat", "chapter": "YOUR TURN", "tag": "NEXT", "headline": "Follow for more *science myths*",
-                   "narration": str(close.get("question") or "Which myth should we test next?") + " Comment below.",
+    share = _share(close) or SHARE_MYTH
+    ending = " ".join(x for x in (_pass_on(close, str(_caveat(r.get("one_liner")) or "")), share, "Or comment below.") if x)
+    scenes.append({"type": "beat", "chapter": "PASS IT ON", "tag": "NEXT", "headline": "Follow for more *science myths*",
+                   "narration": ending,
                    "card": {"question": str(close.get("question") or "Which myth should we test next?"),
                             "options": [str(o) for o in (close.get("options") or [])][:3], "follow": f"FOLLOW {config.HANDLE.upper()}"},
                    "world": last_world})
@@ -231,5 +272,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
         place=topic,
         world=world,
         world_data=world_data,
+        subject=str(r.get("subject") or "").strip(),
+        share=share,
         raw={"research": r, "values": values, "checks": all_checks},
     )

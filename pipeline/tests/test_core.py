@@ -517,5 +517,43 @@ class StoryDirection(unittest.TestCase):
             self.assertIn(f'"{world}"', RESEARCH_PROMPT)
 
 
+class Reach(unittest.TestCase):
+    def test_every_reel_ends_by_asking_people_to_pass_it_on(self):
+        from reelbot.recipes.story import SHARE_MYTH, share_last
+        out = share_last([{"type": "hook"}, {"type": "cta", "headline": "What next?", "narration": "Drop a claim in the comments."}], SHARE_MYTH)
+        self.assertEqual(out[-1]["narration"], SHARE_MYTH + " Or comment below.")
+        self.assertEqual(out[-1]["headline"], "Send this to a friend *who still believes it*")
+
+    def test_a_written_ending_survives_if_it_still_asks(self):
+        from reelbot.recipes.story import SHARE_MYTH, share_last
+        said = "Black holes are just heavy. " + SHARE_MYTH
+        self.assertEqual(share_last([{"type": "beat", "headline": "x", "narration": said}], SHARE_MYTH)[-1]["narration"], said)
+
+    def test_the_ask_fits_the_answer(self):
+        from reelbot.recipes import RecipeResult
+        from reelbot.recipes.story import SHARE_MYTH, SHARE_OTHER, SHARE_TRUE, share_line
+
+        def result(**kw):
+            r = RecipeResult.__new__(RecipeResult)
+            r.world, r.share, r.verdict = kw.get("world"), kw.get("share", ""), kw.get("verdict", "")
+            return r
+        self.assertEqual(share_line(result(verdict="MYTH")), SHARE_MYTH)
+        self.assertEqual(share_line(result(verdict="TRUE")), SHARE_TRUE)
+        self.assertEqual(share_line(result(verdict="TRADE-OFF")), SHARE_OTHER)
+        self.assertEqual(share_line(result(world="Cosmos", share="Send this to a friend who loves space.")), "Send this to a friend who loves space.")
+
+    def test_a_closing_line_never_carries_an_unchecked_number(self):
+        from reelbot.recipes.story import _pass_on, _share
+        self.assertEqual(_pass_on({"pass_on": "It is 5 times heavier."}, "Just heavy."), "Just heavy.")
+        self.assertEqual(_pass_on({"pass_on": "Black holes don't suck."}, "x"), "Black holes don't suck.")
+        self.assertEqual(_share({"share": "Tell your friends!"}), "")
+
+    def test_captions_open_with_the_subject(self):
+        from reelbot.writer import KEYWORD_FIRST
+        self.assertTrue(KEYWORD_FIRST.match("Black hole myth: do they really suck everything in?"))
+        self.assertFalse(KEYWORD_FIRST.match("Do black holes suck everything in? Let's check: maybe not"))
+        self.assertFalse(KEYWORD_FIRST.match("Ever wondered about this?"))
+
+
 if __name__ == "__main__":
     unittest.main()

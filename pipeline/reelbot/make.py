@@ -18,7 +18,7 @@ from . import config, director, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
-from .recipes.story import myth_first
+from .recipes.story import myth_first, share_last, share_line
 from .reviewer import review_frames, review_illustration, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
@@ -177,6 +177,7 @@ def produce(
     scenes = spell_out_scene(scenes)
     if result.world:
         scenes[0] = myth_first(scenes[0])  # the wording pass may not drop what's being tested
+    scenes = share_last(scenes, share_line(result))
     result.method = [spell_out(x) for x in result.method]
     result.limitations = [spell_out(x) for x in result.limitations]
     result.key_numbers = [spell_out(x) for x in result.key_numbers]

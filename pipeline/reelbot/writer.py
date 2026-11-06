@@ -18,6 +18,8 @@ from .recipes import RecipeResult
 
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 HASHTAG = re.compile(r"^#[a-z0-9_]{2,30}$")
+# "Black hole myth: do they really suck everything in?": the subject comes first, in plain words.
+KEYWORD_FIRST = re.compile(r"^[^:?!.]{2,40}: \S")
 
 
 @dataclass
@@ -58,7 +60,10 @@ def _valid_order(order: Any, scenes: list[dict[str, Any]]) -> list[int] | None:
 
 
 def default_package(topic: dict[str, Any], result: RecipeResult) -> Package:
-    return Package(opening=topic["claim"], hashtags=result.hashtags[:5])
+    claim = topic["claim"]
+    if result.subject:  # keyword first, even if the writer never runs
+        claim = f"{result.subject} myth: {claim[0].lower()}{claim[1:]}"
+    return Package(opening=claim, hashtags=result.hashtags[:5])
 
 
 PROMPT = """You are the writer for clearcut.data, a channel of 45-second vertical videos that test popular
@@ -70,9 +75,11 @@ You receive a draft generated from the data. Improve it:
 - "headline": the on-screen text per scene (max 55 characters). Keep exactly one *accent phrase*
   wrapped in asterisks if the original had one. Keep the verdict scene's meaning identical.
 - "opening": the first line of the caption (max 120 characters). It is what people search for and what
-  shows before "more", so lead with the plain-language question and its key words (place, topic), plus a
-  short curiosity line. Do not give away the verdict or numbers: the next lines of the caption do that.
-  No hashtags, at most one emoji.
+  shows before "more". It must start with the subject in plain words, then a colon, then the question:
+  "Black hole myth: do they really suck everything in?", "Delhi weather myth: is it hotter after rain?". Use
+  "fact check" or "explained" in place of "myth" if that fits better. Put the words people would type into
+  search first. Do not give away the numbers: the next lines of the caption do that. No hashtags, at most one emoji.
+- The last scene asks people to pass the reel on. Keep its "Send this to a friend..." sentence word for word.
 - "order": optional. The scene numbers (0-based, as listed in CURRENT DRAFT) in the order that tells the story
   best. Scene 0 (the question) stays first; the verdict and the ending stay last. You may move the middle
   scenes and drop at most one "waffle" or "stat" scene. Omit "order" to keep the current order.
@@ -163,10 +170,10 @@ def write(
     years = {n for n in _numbers(" ".join(result.key_numbers)) if n.isdigit() and 1100 <= int(n) <= 2099}
     result_numbers = _numbers(" ".join(result.key_numbers)) - _numbers(package.opening) - years
     spoils = bool(_numbers(opening) & result_numbers)
-    if opening and not extra and not spoils and len(opening) <= 140 and "#" not in opening:
+    if opening and not extra and not spoils and len(opening) <= 140 and "#" not in opening and KEYWORD_FIRST.match(opening):
         package = Package(opening=opening, hashtags=package.hashtags)
     elif opening:
-        reason = ("new numbers " + str(sorted(extra))) if extra else "repeats the result numbers" if spoils else "too long or has hashtags"
+        reason = ("new numbers " + str(sorted(extra))) if extra else "repeats the result numbers" if spoils else "must open with the subject, be short and have no hashtags"
         notes.append(f"caption opening kept ({reason})")
 
     order = _valid_order(out.get("order"), revised)
