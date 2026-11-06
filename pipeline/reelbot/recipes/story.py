@@ -27,6 +27,8 @@ great documentary trailer: short, concrete, one idea per beat, each making you w
 chapters. Lead with the surprise. Be accurate above all: if the honest answer is "partly", say so.
 
 Rules:
+- Explain it like you're talking to a 5-year-old: short everyday words, one simple picture running through the whole reel ("the ocean has a fever"), no jargon. Stay accurate: simple words, never wrong ones.
+- Spell out every abbreviation (World Meteorological Organization, not WMO).
 - narration: at most 14 words. headline: at most 7 words, with one *accent* phrase in asterisks. No sentence fragments
   that only make sense with sound off.
 - Every factual beat has "url" and "quote": 8-30 words copied exactly from that page that support the beat. A beat with
@@ -45,6 +47,7 @@ Return JSON only:
  "closing": {{"question": "a question that invites comments", "options": ["short", "short", "short"]}},
  "pillars": [{{"label": "SHORT", "ref": "id"}}],
  "pins": [{{"id": "short_id", "lat": number, "lon": number, "label": "place", "sub": "2-4 words, no numbers"}}],
+ "analogy": "the one simple picture the reel uses, e.g. the ocean has a fever",
  "one_liner": "the honest answer in one plain sentence, no numbers",
  "limitations": ["one short honest caveat", "another"],
  "theme": "lime" | "heat" | "rain" | "ice" | "money",
@@ -147,6 +150,8 @@ def story(params: dict[str, Any]) -> RecipeResult:
     for b in beats:
         if not b.get("open"):
             fact_sheet[f"Beat: {str(b.get('headline', '')).replace('*', '')}"] = f"{b.get('narration', '')} — \"{b.get('quote', '')}\" ({urlparse(b['url']).netloc})"
+    if _caveat(r.get("analogy")):
+        fact_sheet["Analogy (wording, not a fact)"] = _caveat(r.get("analogy"))
     one_liner = _caveat(r.get("one_liner")) or ""
     if one_liner:
         fact_sheet["One-liner (wording, not a fact)"] = one_liner
@@ -164,7 +169,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
         confidence="",
         summary=one_liner,
         hashtags=[h for h in r.get("hashtags", []) if isinstance(h, str)][:4] or ["#science", "#mythbusting"],
-        key_numbers=([one_liner] if one_liner else []) + [f"{s['label'].capitalize()}: {s['prefix']}{s['value']}{s['suffix']}" for s in stats],
+        key_numbers=([one_liner] if one_liner else []) + [f"{s['label'].capitalize()}: {s['prefix']}{s['value']:.{s['decimals']}f}{s['suffix']}" for s in stats],
         method=[f"{v['label']}: {_fmt(values[k])} {v.get('unit', '')} ({urlparse(v['url']).netloc.removeprefix('www.')})".replace("  ", " ") for k, v in facts.items()]
         + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]
         + [f"Every statement in the video was checked word for word on its source page ({sum(c['ok'] for c in beat_checks)} of {len(beat_checks)})"],

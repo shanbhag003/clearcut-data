@@ -291,36 +291,33 @@ def map_scene(city: str, country: str, lat: float, lon: float, narration: str,
 
 def world_data(world: str, values: dict[str, float], research: dict[str, Any]) -> dict[str, Any]:
     """Geography and verified numbers for a world in video/src/worlds."""
-    return {"PacificBasin": _pacific}.get(world, lambda *_: {})(values, research)
+    return {"EarthGlobe": _earth}.get(world, lambda *_: {})(values, research)
 
 
-def _pacific(values: dict[str, float], research: dict[str, Any]) -> dict[str, Any]:
-    """The tropical Pacific as a 1040 x 560 board, from India round to South America."""
-    lon0, lon1, lat0, lat1, w, h = 62.0, 292.0, 40.0, -40.0, 1040, 560
-
-    def xy(lon: float, lat: float) -> tuple[float, float]:
-        return ((lon % 360 - lon0) / (lon1 - lon0) * w, (lat0 - lat) / (lat0 - lat1) * h)
-
+def _earth(values: dict[str, float], research: dict[str, Any]) -> dict[str, Any]:
+    """Every country (India's official borders), simplified for a globe, plus the reel's pins and spikes."""
     land = []
     for f in _countries():
+        polygons = []
         for ring in _rings(f["geometry"]):
-            if len(ring) < 12:
+            if len(ring) < 16:  # specks vanish at this scale
                 continue
-            lons = [p[0] % 360 for p in ring]
-            lats = [p[1] for p in ring]
-            if max(lats) < lat1 or min(lats) > lat0 or max(lons) - min(lons) > 200:  # off the board, or wraps the world
-                continue
-            if max(lons) < lon0 or min(lons) > lon1:
-                continue
-            step = max(1, len(ring) // 260)
-            land.append("M" + "L".join(f"{x:.0f},{y:.0f}" for x, y in (xy(*p) for p in ring[::step])) + "Z")
+            step = max(1, len(ring) // 500)
+            pts = [[round(q[0], 2), round(q[1], 2)] for q in ring[::step]]
+            if pts[0] != pts[-1]:
+                pts.append(pts[0])
+            # The globe reads a counter-clockwise ring as "everything except this country", which paints
+            # the whole planet; rings must run clockwise.
+            area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:]))
+            polygons.append([pts[::-1] if area > 0 else pts])
+        land += [{"name": f["properties"].get("NAME", ""), "geometry": {"type": "Polygon", "coordinates": poly}} for poly in polygons]
     towers = [t for t in research.get("pillars", []) if t.get("ref") in values]
     return {
         "land": land,
-        "pins": [{"id": str(p["id"]), "x": round(xy(float(p["lon"]), float(p["lat"]))[0]), "y": round(xy(float(p["lon"]), float(p["lat"]))[1]),
-                  "label": str(p.get("label", "")), "sub": str(p.get("sub", ""))} for p in research.get("pins", [])],
-        # In a row across the open eastern Pacific, front to back as the camera sees them.
-        "pillars": [{"label": str(t.get("label", "")), "value": round(values[t["ref"]], 1), "x": 400 + 190 * i, "y": 360 - 18 * i} for i, t in enumerate(towers)],
+        "pins": [{"id": str(p["id"]), "lon": float(p["lon"]), "lat": float(p["lat"]), "label": str(p.get("label", "")), "sub": str(p.get("sub", ""))}
+                 for p in research.get("pins", [])],
+        "spikes": [{"label": str(t.get("label", "")), "value": round(values[t["ref"]], 1), "lon": float(t.get("lon", 180 + 22 * i)), "lat": float(t.get("lat", 0))}
+                   for i, t in enumerate(towers)],
     }
 
 

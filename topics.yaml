@@ -93,7 +93,7 @@
   claim: "Has a super El Nino like this happened before, what happened after, and will Earth recover?"
   params:
     claim: "Has a super El Nino like this happened before, what happened after, and will Earth recover?"
-    world: PacificBasin
+    world: EarthGlobe
     allowed_domains: ["noaa.gov", "climate.gov", "nasa.gov", "wmo.int", "ipcc.ch", "nih.gov", "wikipedia.org", "weather.com", "aa.com.tr", "earthsky.org", "reuters.com", "apnews.com", "bbc.com"]
 
 - id: nyc-weekend-rain

@@ -15,11 +15,13 @@
     "@remotion/cli": "^4.0.538",
     "@remotion/google-fonts": "^4.0.538",
     "@remotion/renderer": "^4.0.538",
+    "d3-geo": "^3.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remotion": "^4.0.538"
   },
   "devDependencies": {
+    "@types/d3-geo": "^3.1.0",
     "@types/react": "^19.3.0",
     "typescript": "^7.0.2"
   },

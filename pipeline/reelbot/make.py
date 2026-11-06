@@ -23,6 +23,7 @@ from .store import draft_key, get_store, video_key
 from .topics import sync_topics
 from .tts import learn_names, speak
 from .verify import RecountMismatch, run_checks
+from .wording import spell_out, spell_out_scene
 from .writer import Package, default_package, write
 
 # Visual animations need this long even if the narration is short.
@@ -170,6 +171,11 @@ def produce(
     else:
         log.append(f"⚠️ reviewer still flags blockers after {REVIEW_ROUNDS} rounds; read the notes before approving")
 
+    # Full forms from here on: on screen, in the voice and in the caption.
+    scenes = spell_out_scene(scenes)
+    result.method = [spell_out(x) for x in result.method]
+    result.limitations = [spell_out(x) for x in result.limitations]
+    result.key_numbers = [spell_out(x) for x in result.key_numbers]
     label = _label(state, result, previous)
     out_dir = config.OUT_DIR / draft_id
     shutil.rmtree(out_dir, ignore_errors=True)

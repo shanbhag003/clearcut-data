@@ -61,7 +61,7 @@ const Stat: React.FC<{ beat: BeatScene }> = ({ beat }) => {
   if (!beat.stat) return null;
   const s = spring({ frame: frame - 3, fps, config: { damping: 15 } });
   const count = interpolate(frame, [3, 24], [0, 1], clamp);
-  const twoLines = beat.headline.replace(/\*/g, "").length > 19; // the headline wraps at about 19 characters
+  const twoLines = beat.headline.replace(/\*/g, "").length > 24; // the headline wraps at about 24 characters
   const shown = counterText(beat.stat, 1);
   const size = shown.length > 8 ? 112 : 168; // long stats ("$5.7 TRILLION") stay on one line
   return (
@@ -76,13 +76,13 @@ const Stat: React.FC<{ beat: BeatScene }> = ({ beat }) => {
   );
 };
 
-const Stamp: React.FC<{ text?: string }> = ({ text }) => {
+const Stamp: React.FC<{ text?: string; low?: boolean }> = ({ text, low }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (!text) return null;
   const s = spring({ frame: frame - 8, fps, config: { damping: 9, mass: 0.6 } });
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: 800, display: "flex", justifyContent: "center", opacity: Math.min(1, s * 2) }}>
+    <div style={{ position: "absolute", left: 0, right: 0, top: low ? 770 : 690, display: "flex", justifyContent: "center", opacity: Math.min(1, s * 2) }}>
       <div style={{ border: `9px solid ${colors.false}`, borderRadius: 22, padding: "14px 34px", background: "rgba(14,15,11,0.72)", color: colors.false,
         fontFamily: fonts.display, fontWeight: 700, fontSize: text.length > 14 ? 72 : 92, letterSpacing: -2, textAlign: "center", maxWidth: 880,
         transform: `scale(${interpolate(s, [0, 1], [1.8, 1])}) rotate(${interpolate(s, [0, 1], [-14, -5])}deg)` }}>
@@ -124,7 +124,7 @@ const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean }> = 
       <Headline text={beat.headline} size={86} maxLines={2} />
     </div>
     <Stat beat={beat} />
-    <Stamp text={beat.stamp} />
+    <Stamp text={beat.stamp} low={Boolean(beat.stat)} />
     <QuestionCard beat={beat} />
     <Karaoke text={beat.narration} frames={beat.durationInFrames ?? frames} />
     {beat.audio ? <Audio src={staticFile(beat.audio)} /> : null}
@@ -152,10 +152,18 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
     }
   }
   const World = world ? WORLDS[world] : undefined;
+  // Big words need room: the world glides down while a stat or stamp is on screen.
+  const room = (b?: BeatScene) => (b?.stat ? 130 : b?.stamp ? 90 : 0);
+  const glide = interpolate(frame - starts[index], [0, 18], [0, 1], clamp);
+  const worldDrop = room(beats[index - 1]) + (room(beats[index]) - room(beats[index - 1])) * (1 - Math.pow(1 - glide, 3));
   return (
     <AbsoluteFill style={themeStyle(theme)}>
       <Background />
-      {World ? <World beats={beats} index={index} into={frame - starts[index]} frame={frame} data={worldData ?? {}} /> : null}
+      {World ? (
+        <AbsoluteFill style={{ transform: `translateY(${worldDrop}px)` }}>
+          <World beats={beats} index={index} into={frame - starts[index]} frame={frame} data={worldData ?? {}} />
+        </AbsoluteFill>
+      ) : null}
       {/* Top and bottom fall away to dark, so words always read over the world. */}
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,0.94) 0%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 62%, rgba(14,15,11,0.96) 74%)" }} />
       {beats.map((b, i) => (

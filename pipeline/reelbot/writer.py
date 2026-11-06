@@ -79,7 +79,9 @@ You receive a draft generated from the data. Improve it:
 - "hashtags": 3 to 5 lowercase hashtags that people interested in THIS topic follow. Mix one broad,
   two topical, one local if a place is involved. No generic tags like #viral #fyp #trending.
 
-Hard rules: keep the same facts, numbers and verdict. Do not add facts, causes or explanations that
+Explain it like you're talking to a 5-year-old: short everyday words, one simple picture running through the whole reel ("the ocean has a fever"), no jargon.
+
+Hard rules: write abbreviations out in full (World Meteorological Organization, not WMO). Keep the same facts, numbers and verdict. Do not add facts, causes or explanations that
 are not in the fact sheet. Only use numbers that appear in the scene or the fact sheet.
 {feedback}
 FACT SHEET
