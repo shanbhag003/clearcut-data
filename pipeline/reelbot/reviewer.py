@@ -39,6 +39,8 @@ A fact-sheet line called "Caveat" is the researcher's plain-language caveat: nar
 what it says are supported, anything beyond it is not. Lines marked "(wording, not a fact)" (an analogy,
 a one-line summary) are the researcher's plain-language framing of the points: allow them and close
 paraphrases of them; flag only a new factual claim that none of the points supports.
+The channel explains things to a 5-year-old. Plain equivalents are accurate enough and never a blocker: "about every
+6 years" for a median of 6, "the ocean has a fever" for an El Nino. Never ask for jargon like "median" or "anomaly".
 Scene 0 (the opening question) is fixed by the channel owner: never raise issues about its wording.
 List at most 5 issues, most important first. Do not raise an issue that is only a matter of taste.
 Any number in a suggested fix must appear in the fact sheet exactly. Never compute new ones (no "45 years"

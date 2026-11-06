@@ -81,6 +81,8 @@ You receive a draft generated from the data. Improve it:
 
 Explain it like you're talking to a 5-year-old: short everyday words, one simple picture running through the whole reel ("the ocean has a fever"), no jargon.
 
+Never use jargon like "median" or "anomaly": "about every 6 years" is accurate enough.
+
 Hard rules: write abbreviations out in full (World Meteorological Organization, not WMO). Keep the same facts, numbers and verdict. Do not add facts, causes or explanations that
 are not in the fact sheet. Only use numbers that appear in the scene or the fact sheet.
 {feedback}

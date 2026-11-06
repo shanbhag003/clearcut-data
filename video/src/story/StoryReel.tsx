@@ -61,7 +61,7 @@ const Stat: React.FC<{ beat: BeatScene }> = ({ beat }) => {
   if (!beat.stat) return null;
   const s = spring({ frame: frame - 3, fps, config: { damping: 15 } });
   const count = interpolate(frame, [3, 24], [0, 1], clamp);
-  const twoLines = beat.headline.replace(/\*/g, "").length > 24; // the headline wraps at about 24 characters
+  const twoLines = beat.headline.replace(/\*/g, "").length > 17; // a headline can wrap from about 18 characters
   const shown = counterText(beat.stat, 1);
   const size = shown.length > 8 ? 112 : 168; // long stats ("$5.7 TRILLION") stay on one line
   return (
@@ -103,7 +103,7 @@ const QuestionCard: React.FC<{ beat: BeatScene }> = ({ beat }) => {
       <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 50, lineHeight: 1.12, color: colors.ink }}>{beat.card.question}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
         {beat.card.options.map((o) => (
-          <div key={o} style={{ background: "rgba(243,238,227,0.1)", borderRadius: 12, padding: "10px 18px", fontFamily: fonts.mono, fontSize: 28, color: colors.ink }}>{o}</div>
+          <div key={o} style={{ background: "rgba(243,238,227,0.1)", borderRadius: 12, padding: "10px 18px", fontFamily: fonts.mono, fontSize: 32, color: colors.ink }}>{o}</div>
         ))}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -165,7 +165,7 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
         </AbsoluteFill>
       ) : null}
       {/* Top and bottom fall away to dark, so words always read over the world. */}
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,0.94) 0%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 62%, rgba(14,15,11,0.96) 74%)" }} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,0.94) 0%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 58%, rgba(14,15,11,1) 70%)" }} />
       {beats.map((b, i) => (
         <Sequence key={i} from={starts[i]} durationInFrames={beatFrames(b)} name={`${i}-${b.chapter}`}>
           <BeatChrome beat={b} frames={beatFrames(b)} sfx={sfx} />

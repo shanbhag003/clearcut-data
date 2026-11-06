@@ -48,6 +48,9 @@ export const EarthGlobe: React.FC<WorldProps> = ({ beats, index, into, frame, da
   const winds = mix("winds");
   const spikes = mix("spikes");
   const radius = R * zoom;
+  // Big words take the stage: spikes fade while a stat or stamp is on screen.
+  const busy = (b?: any) => (b?.stat || b?.stamp ? 1 : 0);
+  const spikeOpacity = 1 - (busy(beats[index - 1]) + (busy(beats[index]) - busy(beats[index - 1])) * p);
 
   const projection = useMemo(() => geoOrthographic().clipAngle(90), []);
   projection.rotate([-lon, -lat, 0]).scale(radius).translate([CX, CY]);
@@ -181,7 +184,7 @@ export const EarthGlobe: React.FC<WorldProps> = ({ beats, index, into, frame, da
           const nx = (-dy / len) * w;
           const ny = (dx / len) * w;
           return (
-            <g key={t.label}>
+            <g key={t.label} opacity={spikeOpacity}>
               <path d={`M${b.x + nx},${b.y + ny} L${tip.x + nx * 0.45},${tip.y + ny * 0.45} L${tip.x - nx * 0.45},${tip.y - ny * 0.45} L${b.x - nx},${b.y - ny} Z`}
                 fill="url(#spike)" stroke="#FFE9A8" strokeWidth={1} />
               <ellipse cx={b.x} cy={b.y} rx={w * 1.5} ry={w * 0.7} fill="#FFB36B" opacity={0.5} />
@@ -213,7 +216,7 @@ export const EarthGlobe: React.FC<WorldProps> = ({ beats, index, into, frame, da
         const x = b.x + ((b.x - CX) / len) * height;
         const y = b.y + ((b.y - CY) / len) * height;
         return (
-          <div key={t.label} style={{ position: "absolute", left: x - 80, top: y - 52, width: 160, textAlign: "center", opacity: show }}>
+          <div key={t.label} style={{ position: "absolute", left: x - 80, top: Math.max(y - 52, 500), width: 160, textAlign: "center", opacity: show }}>
             <div style={{ fontFamily: fonts.mono, fontWeight: 700, fontSize: 28, color: colors.ink, textShadow: "0 2px 10px #000" }}>{t.label}</div>
             <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 38, color: "#FFE9A8", textShadow: "0 2px 10px #000" }}>+{t.value.toFixed(1)}°</div>
           </div>
