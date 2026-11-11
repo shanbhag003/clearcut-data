@@ -36,6 +36,9 @@ Rules:
   that only make sense with sound off.
 - Every factual beat has "url" and "quote": 8-30 words copied exactly from that page that support the beat. A beat with
   no factual claim (the opening question) sets "open": true instead.
+- Quote whole sentences from a page's text, never a table row or fact-sheet line: tables can't be checked, and a fact
+  that can't be checked is dropped along with its beats. Give each fact's value exactly as its quote prints it
+  (91,400,000 miles in the quote means value 91400000, unit miles).
 - Every number in a beat must be a fact it lists in "refs", or appear in its own quote. Facts have a short exact quote
   containing the number. Formulas may use fact ids, numbers, + - * / and parentheses.
 - stamp: optional, at most 3 words, used on at most 3 beats, for the moments that should land hardest.
