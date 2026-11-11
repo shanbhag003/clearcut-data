@@ -1,0 +1,454 @@
+// Shots: animated explainers that take over the middle of the screen for one beat, while the world dims behind.
+// Each one builds itself in (bars grow, dots pop, lines draw) and keeps moving gently until the beat ends.
+// Every number shown arrives already checked and formatted ("text") from the story recipe.
+import React from "react";
+import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { colors, fonts } from "../theme";
+import { Icon } from "../scenes/rich";
+import type { Shot } from "../types";
+
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const ease = (p: number) => 1 - Math.pow(1 - p, 3);
+const TOP = 540; // the area shots live in: under a two-line headline, above the captions
+const H = 620;
+const L = 84;
+const W = 912;
+const CARD = "rgba(20,23,20,0.92)";
+
+const useIn = (delay = 0, damping = 14) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return spring({ frame: frame - delay, fps, config: { damping, mass: 0.7 } });
+};
+
+// Line icons: what the shots need beyond the older set in scenes/rich.
+const ShotIcon: React.FC<{ name: string; size?: number; color?: string }> = ({ name, size = 96, color = colors.accent }) => {
+  const s = { width: size, height: size };
+  const line = { fill: "none", stroke: color, strokeWidth: 4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const icons: Record<string, React.ReactNode> = {
+    lightning: <path d="M36 4 L14 36 H30 L26 60 L50 26 H34 Z" fill={color} />,
+    sound: <g {...line}><path d="M10 26 H20 L32 14 V50 L20 38 H10 Z" fill={color} /><path d="M40 22 Q48 32 40 42" /><path d="M46 14 Q60 32 46 50" /></g>,
+    eye: <g {...line}><path d="M4 32 Q32 6 60 32 Q32 58 4 32 Z" /><circle cx="32" cy="32" r="9" fill={color} /></g>,
+    ear: <g {...line}><path d="M20 26 Q20 8 36 8 Q52 8 50 28 Q48 38 40 42 Q34 46 34 54 Q32 60 24 58" /><path d="M28 26 Q30 18 38 20 Q44 24 38 32" /></g>,
+    nose: <g {...line}><path d="M30 8 Q26 30 18 42 Q16 50 26 50 Q30 54 36 50 Q46 50 44 42 Q36 30 34 8" /></g>,
+    tongue: <g {...line}><path d="M12 22 H52" /><path d="M18 22 V36 Q18 56 32 56 Q46 56 46 36 V22" /><path d="M32 26 V40" /></g>,
+    hand: <g {...line}><path d="M22 58 V30 M22 34 V10 M30 30 V6 M38 30 V8 M46 34 V16 M22 58 Q48 60 50 40 V30" /></g>,
+    brain: <g {...line}><path d="M32 10 Q16 6 12 22 Q4 30 12 40 Q12 54 28 52 L32 54 L36 52 Q52 54 52 40 Q60 30 52 22 Q48 6 32 10 Z" /><path d="M32 10 V54 M20 24 Q26 28 22 34 M44 24 Q38 28 42 34" /></g>,
+    heart: <path d="M32 56 C8 40 6 18 20 14 C28 12 32 20 32 22 C32 20 36 12 44 14 C58 18 56 40 32 56 Z" fill={color} />,
+    cell: <g {...line}><circle cx="32" cy="32" r="24" /><circle cx="36" cy="28" r="8" fill={color} /><circle cx="20" cy="40" r="2.5" fill={color} /><circle cx="42" cy="44" r="2.5" fill={color} /></g>,
+    bacteria: <g {...line}><rect x="10" y="22" width="40" height="18" rx="9" /><path d="M50 31 Q56 24 60 31" /><circle cx="22" cy="31" r="2.5" fill={color} /><circle cx="36" cy="31" r="2.5" fill={color} /></g>,
+    moon: <path d="M40 6 A26 26 0 1 0 58 42 A20 20 0 1 1 40 6 Z" fill={color} />,
+    star: <path d="M32 4 L39 24 L60 24 L43 37 L49 58 L32 45 L15 58 L21 37 L4 24 L25 24 Z" fill={color} />,
+    rocket: <g {...line}><path d="M32 4 Q46 18 44 40 H20 Q18 18 32 4 Z" /><circle cx="32" cy="22" r="5" /><path d="M20 34 L10 46 L20 44 M44 34 L54 46 L44 44 M26 46 L32 58 L38 46" /></g>,
+    water: <path d="M32 4 Q52 30 52 40 A20 20 0 0 1 12 40 Q12 30 32 4 Z" fill={color} />,
+    clock: <g {...line}><circle cx="32" cy="32" r="26" /><path d="M32 16 V32 L44 40" /></g>,
+    scale: <g {...line}><path d="M32 8 V56 M18 56 H46 M10 18 H54" /><path d="M10 18 L2 38 H18 Z M54 18 L46 38 H62 Z" /></g>,
+    bulb: <g {...line}><path d="M22 40 Q12 32 14 20 Q18 6 32 6 Q46 6 50 20 Q52 32 42 40 V48 H22 Z" /><path d="M24 54 H40 M26 60 H38" /></g>,
+    atom: <g {...line}><ellipse cx="32" cy="32" rx="28" ry="10" /><ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(60 32 32)" /><ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(-60 32 32)" /><circle cx="32" cy="32" r="4" fill={color} /></g>,
+    fire: <path d="M32 4 Q40 18 46 24 Q56 36 50 48 Q44 60 32 60 Q18 60 14 48 Q10 34 22 24 Q22 34 28 36 Q24 18 32 4 Z" fill={color} />,
+    leaf: <g {...line}><path d="M10 54 Q8 12 54 10 Q56 54 10 54 Z" /><path d="M10 54 L40 24" /></g>,
+    calendar: <g {...line}><rect x="8" y="12" width="48" height="44" rx="5" /><path d="M8 24 H56 M20 6 V16 M44 6 V16" /><rect x="18" y="32" width="8" height="8" fill={color} /></g>,
+    ruler: <g {...line}><rect x="4" y="22" width="56" height="20" rx="3" /><path d="M14 22 V30 M24 22 V34 M34 22 V30 M44 22 V34 M54 22 V30" /></g>,
+    diamond: <g {...line}><path d="M14 8 H50 L60 24 L32 58 L4 24 Z" /><path d="M4 24 H60 M22 8 L32 24 L42 8 M32 24 V58" /></g>,
+    wind: <g {...line}><path d="M4 24 H40 Q50 24 50 16 Q50 8 42 10" /><path d="M4 36 H52 Q60 36 60 44 Q60 52 52 50" /><path d="M4 48 H30" /></g>,
+    magnet: <g {...line}><path d="M14 8 V34 A18 18 0 0 0 50 34 V8" strokeWidth={10} /><path d="M8 14 H20 M44 14 H56" /></g>,
+    planet: <g {...line}><circle cx="32" cy="32" r="16" fill={color} /><ellipse cx="32" cy="32" rx="30" ry="9" transform="rotate(-18 32 32)" /></g>,
+    earth: <g {...line}><circle cx="32" cy="32" r="26" /><path d="M14 22 Q24 18 26 28 Q30 36 22 42 M36 10 Q34 20 44 24 Q52 28 48 40 Q44 50 36 52" /></g>,
+    question: <g {...line}><path d="M20 22 Q20 8 32 8 Q46 8 46 22 Q46 32 34 36 V44" /><circle cx="34" cy="54" r="3" fill={color} /></g>,
+    check: <path d="M8 34 L24 50 L56 14" fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />,
+    cross: <path d="M12 12 L52 52 M52 12 L12 52" fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" />,
+    car: <g {...line}><path d="M6 40 V32 L14 20 H44 L54 32 H58 V40 Z" /><circle cx="18" cy="44" r="6" fill={color} /><circle cx="46" cy="44" r="6" fill={color} /></g>,
+    plane: <path d="M30 4 Q34 4 34 10 V24 L58 38 V44 L34 36 V50 L42 56 V60 L32 57 L22 60 V56 L30 50 V36 L6 44 V38 L30 24 V10 Q30 4 30 4 Z" fill={color} />,
+    snail: <g {...line}><circle cx="36" cy="30" r="16" /><path d="M36 30 m-6 0 a6 6 0 1 0 12 0 a10 10 0 1 0 -20 0" /><path d="M4 48 H52 Q58 48 56 40 M10 48 Q8 36 16 34 M14 34 L10 22 M18 34 L20 22" /></g>,
+  };
+  if (icons[name]) return <svg viewBox="0 0 64 64" style={s}>{icons[name]}</svg>;
+  return <Icon name={name} size={size} color={color} />;
+};
+
+// 1-3 cards that rise in one after another, each an icon over a short label (the reference's "Cotton ships out").
+const Cards: React.FC<{ shot: Extract<Shot, { kind: "cards" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const n = shot.items.length;
+  const w = Math.min(420, (W - (n - 1) * 24) / n);
+  return (
+    <div style={{ position: "absolute", left: L, width: W, top: TOP + 90, display: "flex", justifyContent: "center", gap: 24 }}>
+      {shot.items.map((c, i) => {
+        const s = spring({ frame: frame - i * 9, fps: 30, config: { damping: 14, mass: 0.7 } });
+        return (
+          <div key={i} style={{ width: w, height: 420, background: CARD, border: `2px solid ${colors.faint}`, borderRadius: 26, padding: 28,
+            display: "flex", flexDirection: "column", justifyContent: "space-between", opacity: Math.min(1, s * 1.5),
+            transform: `translateY(${(1 - s) * 80}px) rotate(${(1 - s) * (i - (n - 1) / 2) * 6}deg)` }}>
+            <div style={{ display: "flex", justifyContent: "center", paddingTop: 24, transform: `translateY(${Math.sin((frame + i * 20) / 22) * 6}px)` }}>
+              <ShotIcon name={c.icon} size={n === 1 ? 190 : 150} />
+            </div>
+            <div>
+              {c.tag ? <div style={{ fontFamily: fonts.mono, fontSize: 26, letterSpacing: 2, color: colors.accent, marginBottom: 8 }}>{c.tag.toUpperCase()}</div> : null}
+              <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: n === 3 ? 36 : 44, lineHeight: 1.1, color: colors.ink }}>{c.label}</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// A person behind the finding: initials badge, name, what they do (the reference's governor card).
+const Person: React.FC<{ shot: Extract<Shot, { kind: "person" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const s = useIn(0);
+  const initials = shot.name.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).map((w) => w[0]).slice(0, 2).join("");
+  return (
+    <div style={{ position: "absolute", left: L + 30, right: L + 30, top: TOP + 150, opacity: Math.min(1, s * 1.5), transform: `translateY(${(1 - s) * 60}px)` }}>
+      <div style={{ background: CARD, border: `2px solid ${colors.faint}`, borderRadius: 28, padding: "40px 40px", display: "flex", alignItems: "center", gap: 36 }}>
+        <div style={{ width: 170, height: 170, flex: "none", borderRadius: "50%", border: `5px solid ${colors.accent}`, display: "flex", alignItems: "center",
+          justifyContent: "center", fontFamily: fonts.display, fontWeight: 700, fontSize: 70, color: colors.accent,
+          boxShadow: `0 0 ${30 + Math.sin(frame / 12) * 12}px rgba(255,255,255,0.12)` }}>{initials}</div>
+        <div>
+          <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 58, lineHeight: 1.05, color: colors.ink }}>{shot.name}</div>
+          <div style={{ fontFamily: fonts.mono, fontSize: 28, letterSpacing: 2, color: colors.muted, marginTop: 12 }}>{shot.role.toUpperCase()}</div>
+          {shot.note ? <div style={{ fontFamily: fonts.display, fontSize: 36, color: colors.accent, marginTop: 16 }}>{shot.note}</div> : null}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Two or three things compared: bars that grow, circles sized by area, or a race along two tracks.
+const Compare: React.FC<{ shot: Extract<Shot, { kind: "compare" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const items = shot.items;
+  const max = Math.max(...items.map((i) => Math.abs(i.value)), 1e-9);
+  const label = (t: string, x: number, y: number, align: "left" | "center" = "left", w = 400) => (
+    <div style={{ position: "absolute", left: align === "center" ? x - w / 2 : x, top: y, width: w, textAlign: align, fontFamily: fonts.display,
+      fontWeight: 700, fontSize: 40, lineHeight: 1.1, color: colors.ink }}>{t}</div>
+  );
+  if (shot.mode === "sizes") {
+    const maxR = items.length === 3 ? 150 : 210;
+    const step = W / items.length;
+    return (
+      <div style={{ position: "absolute", inset: 0 }}>
+        {items.map((it, i) => {
+          const g = ease(interpolate(frame, [6 + i * 10, 34 + i * 10], [0, 1], clamp));
+          const r = Math.max(5, maxR * Math.sqrt(Math.abs(it.value) / max)) * g;
+          const cx = L + step * (i + 0.5);
+          const cy = TOP + 240;
+          return (
+            <React.Fragment key={i}>
+              <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+                <circle cx={cx} cy={cy} r={r + 10 + Math.sin(frame / 14 + i) * 4} fill={colors.accent} opacity={0.12} />
+                <circle cx={cx} cy={cy} r={r} fill={i === items.length - 1 ? colors.accent : colors.ink} opacity={0.92} />
+              </svg>
+              {label(it.label, cx, TOP + 530, "center", step - 10)}
+              <div style={{ position: "absolute", left: cx - step / 2, width: step, top: TOP + 484, textAlign: "center", fontFamily: fonts.mono, fontSize: 32,
+                color: colors.accent, opacity: g }}>{it.text}</div>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    );
+  }
+  if (shot.mode === "race") {
+    const fastest = max;
+    return (
+      <div style={{ position: "absolute", inset: 0 }}>
+        {items.map((it, i) => {
+          const y = TOP + 80 + i * (items.length === 3 ? 180 : 250);
+          // The fastest crosses in a second; the others go as far as their speed allows in the same time.
+          const t = interpolate(frame, [10, 60], [0, 1], clamp);
+          const p = Math.min(1, (t * Math.abs(it.value)) / fastest);
+          const x = 110 + p * 770;
+          return (
+            <React.Fragment key={i}>
+              {label(it.label, L, y)}
+              <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+                <line x1={110} y1={y + 110} x2={880} y2={y + 110} stroke={colors.faint} strokeWidth={6} strokeLinecap="round" strokeDasharray="2 16" />
+                <line x1={110} y1={y + 110} x2={x} y2={y + 110} stroke={colors.accent} strokeWidth={6} strokeLinecap="round" opacity={0.7} />
+                <line x1={880} y1={y + 84} x2={880} y2={y + 136} stroke={colors.ink} strokeWidth={4} />
+              </svg>
+              <div style={{ position: "absolute", left: x - 46, top: y + 64 }}><ShotIcon name={it.icon || "spark"} size={92} /></div>
+              <div style={{ position: "absolute", right: L, top: y + 4, fontFamily: fonts.mono, fontSize: 32, color: colors.accent }}>{it.text}</div>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      {items.map((it, i) => {
+        const y = TOP + 60 + i * (items.length === 3 ? 185 : 250);
+        const g = ease(interpolate(frame, [6 + i * 8, 36 + i * 8], [0, 1], clamp));
+        const w = Math.max(10, (560 * Math.abs(it.value)) / max) * g; // room for the number after it
+        return (
+          <React.Fragment key={i}>
+            {label(it.label, L, y, "left", 700)}
+            <div style={{ position: "absolute", left: L, top: y + 62, width: w, height: 72, borderRadius: 14,
+              background: i === items.length - 1 ? colors.accent : colors.ink, opacity: 0.92 }} />
+            <div style={{ position: "absolute", left: L + w + 18, top: y + 76, fontFamily: fonts.mono, fontSize: 36, color: colors.accent, opacity: g,
+              whiteSpace: "nowrap" }}>{it.text}</div>
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+};
+
+// Dots that pop in one by one: "10 germs for every cell" as ten dots against one.
+const Count: React.FC<{ shot: Extract<Shot, { kind: "count" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const n = shot.groups.length;
+  const colW = W / n;
+  const total = shot.groups.reduce((a, g) => a + g.n, 0);
+  const per = Math.max(0.6, Math.min(3, 50 / Math.max(total, 1))); // frames between dots
+  let k = 0;
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      {shot.groups.map((g, gi) => {
+        const cols = g.n > 30 ? 8 : g.n > 12 ? 6 : g.n > 4 ? 4 : Math.max(1, g.n);
+        const size = Math.min(70, (colW - 40) / cols - 10);
+        const x0 = L + colW * gi + (colW - cols * (size + 10)) / 2;
+        return (
+          <React.Fragment key={gi}>
+            <div style={{ position: "absolute", left: L + colW * gi, width: colW, top: TOP + 10, textAlign: "center", fontFamily: fonts.display,
+              fontWeight: 700, fontSize: 42, color: colors.ink }}>{g.label}</div>
+            <div style={{ position: "absolute", left: L + colW * gi, width: colW, top: TOP + 64, textAlign: "center", fontFamily: fonts.mono,
+              fontSize: 32, color: colors.accent }}>{g.text}</div>
+            {Array.from({ length: g.n }).map((_, i) => {
+              const at = 8 + (k++) * per;
+              const s = spring({ frame: frame - at, fps: 30, config: { damping: 11, mass: 0.5 } });
+              return (
+                <div key={i} style={{ position: "absolute", left: x0 + (i % cols) * (size + 10), top: TOP + 130 + Math.floor(i / cols) * (size + 10),
+                  width: size, height: size, transform: `scale(${s})`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  {g.icon ? <ShotIcon name={g.icon} size={size} color={gi === n - 1 ? colors.accent : colors.ink} />
+                    : <div style={{ width: size * 0.8, height: size * 0.8, borderRadius: "50%", background: gi === n - 1 ? colors.accent : colors.ink }} />}
+                </div>
+              );
+            })}
+          </React.Fragment>
+        );
+      })}
+      {shot.each ? <div style={{ position: "absolute", left: L, right: L, top: TOP + H - 44, textAlign: "center", fontFamily: fonts.mono, fontSize: 28,
+        letterSpacing: 2, color: colors.muted }}>{shot.each.toUpperCase()}</div> : null}
+    </div>
+  );
+};
+
+// A line that draws itself, with years dropping onto it; "now" pulses.
+const Timeline: React.FC<{ shot: Extract<Shot, { kind: "timeline" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const pts = shot.points;
+  const y = TOP + 310;
+  const x = (i: number) => L + 60 + (i * (W - 120)) / Math.max(1, pts.length - 1);
+  const draw = ease(interpolate(frame, [0, 30], [0, 1], clamp));
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+        <line x1={L} y1={y} x2={L + W * draw} y2={y} stroke={colors.ink} strokeWidth={5} strokeLinecap="round" />
+        {pts.map((_, i) => {
+          const s = spring({ frame: frame - 8 - i * 7, fps: 30, config: { damping: 10, mass: 0.5 } });
+          const now = shot.now === i;
+          return (
+            <g key={i}>
+              {now ? <circle cx={x(i)} cy={y} r={34 + Math.sin(frame / 8) * 6} fill={colors.accent} opacity={0.2 * s} /> : null}
+              <circle cx={x(i)} cy={y} r={16 * s} fill={now ? colors.accent : colors.ink} />
+            </g>
+          );
+        })}
+      </svg>
+      {pts.map((p, i) => {
+        const s = spring({ frame: frame - 8 - i * 7, fps: 30, config: { damping: 12 } });
+        const up = i % 2 === 0;
+        const w = Math.min(300, (W / pts.length) * 1.7);
+        return (
+          <div key={i} style={{ position: "absolute", left: Math.max(L - 10, Math.min(x(i) - w / 2, L + W - w + 10)), width: w, top: up ? y - 190 : y + 44,
+            textAlign: "center", opacity: s, transform: `translateY(${(1 - s) * (up ? -30 : 30)}px)` }}>
+            <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 52, color: shot.now === i ? colors.accent : colors.ink }}>{p.year}</div>
+            <div style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 1.12, color: colors.muted }}>{p.label}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// Cause and effect: icons that appear in order, joined by arrows that draw between them.
+const Steps: React.FC<{ shot: Extract<Shot, { kind: "steps" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const n = shot.items.length;
+  const rowH = Math.min(190, (H - 20) / n);
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      {shot.items.map((it, i) => {
+        const at = i * 14;
+        const s = spring({ frame: frame - at, fps: 30, config: { damping: 12, mass: 0.6 } });
+        const y = TOP + 10 + i * rowH;
+        const arrow = ease(interpolate(frame, [at + 8, at + 18], [0, 1], clamp));
+        return (
+          <React.Fragment key={i}>
+            <div style={{ position: "absolute", left: L + 40, top: y, width: rowH - 30, height: rowH - 30, borderRadius: 24, background: CARD,
+              border: `2px solid ${i === n - 1 ? colors.accent : colors.faint}`, display: "flex", alignItems: "center", justifyContent: "center",
+              transform: `scale(${s})` }}>
+              <ShotIcon name={it.icon} size={(rowH - 30) * 0.62} />
+            </div>
+            <div style={{ position: "absolute", left: L + 40 + rowH + 6, top: y + (rowH - 30) / 2 - 30, right: L, fontFamily: fonts.display, fontWeight: 700,
+              fontSize: 46, lineHeight: 1.1, color: i === n - 1 ? colors.accent : colors.ink, opacity: s, transform: `translateX(${(1 - s) * 40}px)` }}>{it.label}</div>
+            {i < n - 1 ? (
+              <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+                <line x1={L + 40 + (rowH - 30) / 2} y1={y + rowH - 26} x2={L + 40 + (rowH - 30) / 2} y2={y + rowH - 26 + 22 * arrow}
+                  stroke={colors.accent} strokeWidth={5} strokeLinecap="round" />
+                {arrow > 0.9 ? <path d={`M${L + 40 + (rowH - 30) / 2 - 10},${y + rowH - 12} l10,10 l10,-10`} fill="none" stroke={colors.accent} strokeWidth={5} /> : null}
+              </svg>
+            ) : null}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+};
+
+// A planet cut open: the right half shows its layers, outside in, each one named.
+const Layers: React.FC<{ shot: Extract<Shot, { kind: "layers" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const n = shot.items.length;
+  const cx = 340;
+  const cy = TOP + 300;
+  const R = 280;
+  const palette = ["#C98A4B", "#E0A458", "#F2C46D", "#FFE29A", "#FFF6D6"];
+  const turn = Math.sin(frame / 40) * 3;
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+        <defs><radialGradient id="shell" cx="35%" cy="30%"><stop offset="0%" stopColor="#8FA3B5" /><stop offset="100%" stopColor="#2A3440" /></radialGradient></defs>
+        <g transform={`rotate(${turn} ${cx} ${cy})`}>
+          <path d={`M${cx},${cy - R} A${R},${R} 0 0 0 ${cx},${cy + R} Z`} fill="url(#shell)" />
+          {shot.items.map((_, i) => {
+            const r = R * (1 - i / n);
+            const g = ease(interpolate(frame, [4 + i * 7, 22 + i * 7], [0, 1], clamp));
+            return <path key={i} d={`M${cx},${cy - r} A${r},${r} 0 0 1 ${cx},${cy + r} Z`} fill={palette[Math.min(i, 4)]} opacity={g} transform={`translate(${(1 - g) * 40} 0)`} />;
+          })}
+        </g>
+        {shot.items.map((_, i) => {
+          const rMid = R * (1 - (i + 0.5) / n);
+          const ang = -0.9 + (1.8 * i) / Math.max(1, n - 1);
+          const px = cx + Math.cos(ang) * rMid;
+          const py = cy + Math.sin(ang) * rMid;
+          const ly = TOP + 60 + (i * (H - 120)) / Math.max(1, n - 1);
+          const g = interpolate(frame, [14 + i * 7, 26 + i * 7], [0, 1], clamp);
+          return <path key={i} d={`M${px},${py} L700,${ly + 26}`} stroke={colors.ink} strokeOpacity={0.6 * g} strokeWidth={2.5} fill="none" />;
+        })}
+      </svg>
+      {shot.items.map((it, i) => {
+        const ly = TOP + 60 + (i * (H - 120)) / Math.max(1, n - 1);
+        const g = interpolate(frame, [14 + i * 7, 26 + i * 7], [0, 1], clamp);
+        return (
+          <div key={i} style={{ position: "absolute", left: 712, right: L - 40, top: ly, opacity: g, fontFamily: fonts.display, fontWeight: 700, fontSize: 38,
+            lineHeight: 1.08, color: i === n - 1 ? colors.accent : colors.ink }}>{it.label}</div>
+        );
+      })}
+      {shot.name ? <div style={{ position: "absolute", left: cx - 260, width: 260, top: cy + R + 18, textAlign: "center", fontFamily: fonts.mono, fontSize: 28,
+        letterSpacing: 3, color: colors.muted }}>{shot.name.toUpperCase()}</div> : null}
+    </div>
+  );
+};
+
+// Earth's tilt and the Sun's light: why one half has summer while the other has winter.
+const Tilt: React.FC<{ shot: Extract<Shot, { kind: "tilt" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const cx = 640;
+  const cy = TOP + 300;
+  const R = 220;
+  const lean = shot.light === "south" ? 23.4 : -23.4; // north tips toward the Sun on the left
+  const g = ease(interpolate(frame, [0, 24], [0, 1], clamp));
+  const rays = ease(interpolate(frame, [12, 40], [0, 1], clamp));
+  const spin = (frame * 1.6) % 60;
+  const rad = (lean * Math.PI) / 180;
+  // Where the Sun is straight overhead: the tropic on the summer side.
+  const sub = shot.light === "both" ? 0 : (shot.light === "south" ? 1 : -1) * Math.sin((23.4 * Math.PI) / 180);
+  const rows = [-0.75, -0.45, -0.15, 0.15, 0.45, 0.75];
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+        <defs>
+          <radialGradient id="sunGlow"><stop offset="0%" stopColor="#FFE7A8" stopOpacity="0.95" /><stop offset="100%" stopColor="#FF9A2E" stopOpacity="0" /></radialGradient>
+          <linearGradient id="dayNight" x1="0" x2="1"><stop offset="45%" stopColor="#3C8BD9" /><stop offset="60%" stopColor="#0B2238" /></linearGradient>
+          <clipPath id="earthClip"><circle cx={cx} cy={cy} r={R} /></clipPath>
+        </defs>
+        <circle cx={-90} cy={cy} r={430} fill="url(#sunGlow)" opacity={g} />
+        {rows.map((r, i) => {
+          const y = cy + r * R;
+          const hit = cx - Math.sqrt(Math.max(0, 1 - r * r)) * R;
+          return <line key={i} x1={40} y1={y} x2={40 + (hit - 40) * rays} y2={y} stroke="#FFE7A8" strokeWidth={4} strokeDasharray="18 12"
+            strokeDashoffset={-frame * 3} opacity={0.75} />;
+        })}
+        <g opacity={g}>
+          <circle cx={cx} cy={cy} r={R} fill="url(#dayNight)" />
+          <g clipPath="url(#earthClip)" transform={`rotate(${lean} ${cx} ${cy})`}>
+            {Array.from({ length: 7 }).map((_, i) => {
+              const x = cx - R + ((i * 60 + spin) % 420) - 30;
+              return <ellipse key={i} cx={cx} cy={cy} rx={Math.abs(x - cx)} ry={R} fill="none" stroke="#BFEAFF" strokeOpacity={0.18} strokeWidth={2} />;
+            })}
+            <line x1={cx - R} y1={cy} x2={cx + R} y2={cy} stroke="#BFEAFF" strokeOpacity={0.5} strokeWidth={2} strokeDasharray="8 8" />
+            {/* The summer half glows warm */}
+            {shot.light !== "both" ? (
+              <rect x={cx - R} y={shot.light === "south" ? cy : cy - R} width={2 * R} height={R} fill="#FF9A2E" opacity={0.22 + Math.sin(frame / 12) * 0.04} />
+            ) : null}
+          </g>
+          {/* Straight-down light makes a small hot spot where the Sun is overhead */}
+          <ellipse cx={cx - Math.sqrt(1 - sub * sub) * R * 0.92} cy={cy + sub * R} rx={22} ry={34} fill="#FFF3B0" opacity={rays * (0.8 + Math.sin(frame / 6) * 0.15)} />
+          <line x1={cx + Math.sin(rad) * (R + 70)} y1={cy - Math.cos(rad) * (R + 70)} x2={cx - Math.sin(rad) * (R + 70)} y2={cy + Math.cos(rad) * (R + 70)}
+            stroke={colors.ink} strokeWidth={5} strokeLinecap="round" />
+          <circle cx={cx + Math.sin(rad) * (R + 70)} cy={cy - Math.cos(rad) * (R + 70)} r={9} fill={colors.ink} />
+        </g>
+      </svg>
+      {shot.light !== "both" ? (
+        <>
+          <div style={{ position: "absolute", left: cx + R + 24, top: (shot.light === "south" ? cy + R * 0.45 : cy - R * 0.62), fontFamily: fonts.mono,
+            fontSize: 30, letterSpacing: 2, color: "#FFD08A", opacity: rays }}>SUMMER</div>
+          <div style={{ position: "absolute", left: cx + R + 24, top: (shot.light === "south" ? cy - R * 0.62 : cy + R * 0.45), fontFamily: fonts.mono,
+            fontSize: 30, letterSpacing: 2, color: "#9AD4FF", opacity: rays }}>WINTER</div>
+        </>
+      ) : null}
+      <div style={{ position: "absolute", left: L, top: TOP + H - 60, fontFamily: fonts.mono, fontSize: 28, letterSpacing: 2, color: colors.muted, opacity: g }}>
+        SUNLIGHT →</div>
+      <div style={{ position: "absolute", right: L, top: TOP - 4, fontFamily: fonts.mono, fontSize: 28, letterSpacing: 2, color: colors.muted, opacity: g }}>
+        TILT 23.4°</div>
+    </div>
+  );
+};
+
+export const ShotView: React.FC<{ shot?: Shot; frames: number }> = ({ shot, frames }) => {
+  const frame = useCurrentFrame();
+  if (!shot) return null;
+  const out = interpolate(frame, [frames, frames + 4], [1, 0], clamp);
+  const body = (() => {
+    switch (shot.kind) {
+      case "cards": return <Cards shot={shot} />;
+      case "person": return <Person shot={shot} />;
+      case "compare": return <Compare shot={shot} />;
+      case "count": return <Count shot={shot} />;
+      case "timeline": return <Timeline shot={shot} />;
+      case "steps": return <Steps shot={shot} />;
+      case "layers": return <Layers shot={shot} />;
+      case "tilt": return <Tilt shot={shot} />;
+      default: return null;
+    }
+  })();
+  return <div style={{ position: "absolute", inset: 0, opacity: out }}>{body}</div>;
+};
+
+// A comic sound word that slams in and shakes ("SLAM!", "BOOM!").
+export const Pop: React.FC<{ text?: string; low?: boolean }> = ({ text, low }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!text) return null;
+  const s = spring({ frame: frame - 6, fps, config: { damping: 7, mass: 0.6 } });
+  const shake = frame < 20 ? Math.sin(frame * 2.3) * (20 - frame) * 0.4 : 0;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: low ? 1040 : 980, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+      <div style={{ fontFamily: fonts.display, fontWeight: 800, fontSize: 132, letterSpacing: 2, color: "#FFC93C", WebkitTextStroke: "5px #14100A",
+        textShadow: "0 8px 0 #14100A", transform: `translateX(${shake}px) rotate(-7deg) scale(${interpolate(s, [0, 1], [2.4, 1])})`, opacity: Math.min(1, s * 2) }}>
+        {text}
+      </div>
+    </div>
+  );
+};

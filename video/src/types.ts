@@ -102,7 +102,21 @@ export type BeatScene = SceneBase & {
   card?: { question: string; options: string[]; follow?: string };
   /** What the world should look like during this beat (each world defines its own fields). */
   world?: Record<string, any>;
+  /** An explainer that takes over the middle of the screen for this beat, with the world dimmed behind. */
+  shot?: Shot;
+  /** A comic sound word, e.g. "BOOM!". */
+  pop?: string;
 };
+/** Numbers in shots arrive checked and formatted ("text"); "value" only sets sizes. */
+export type Shot =
+  | { kind: "cards"; items: { icon: string; tag?: string; label: string }[] }
+  | { kind: "person"; name: string; role: string; note?: string }
+  | { kind: "compare"; mode: "bars" | "sizes" | "race"; items: { label: string; value: number; text: string; icon?: string }[] }
+  | { kind: "count"; groups: { label: string; n: number; text: string; icon?: string }[]; each?: string }
+  | { kind: "timeline"; points: { year: string; label: string }[]; now?: number }
+  | { kind: "steps"; items: { icon: string; label: string }[] }
+  | { kind: "layers"; items: { label: string }[]; name?: string }
+  | { kind: "tilt"; light: "north" | "south" | "both" };
 /** EXPLAINED: one plain-language point, with the site it was checked on. */
 export type PointScene = SceneBase & { type: "point"; kicker: string; headline: string; body: string; icon: string; source: string };
 /** AI director: a component written for this reel (video/src/custom/), drawing `fallback`'s data.

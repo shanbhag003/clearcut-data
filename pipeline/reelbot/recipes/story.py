@@ -55,6 +55,31 @@ headline in it.
   blood | skin), flow 0-1 (blood moving), lens 0 or 1 (a microscope lens opens over the body; set one of these to show what's in
   it: red 1 for red blood cells, bacteria 1, neurons 1, or red and bacteria together to compare them), callout {{"label": "...", "sub": "2-4 words"}}.
 
+Make it feel like a motion-graphics explainer, not one camera move: something new must happen on every beat.
+Every beat moves the world. At least 5 beats also set "shot", an explainer that takes over the middle of the screen
+while the world dims behind: never two world-only beats in a row after the opening, never the same shot kind twice
+in a row, at least 4 different kinds in a reel, and never a "stat" on a beat with a shot. Shot beats need sources
+like any other beat, so give a compare or count the same "url" and "quote" as the facts it uses. Pick the shot that shows the idea best:
+- {{"kind": "compare", "mode": "bars" | "sizes" | "race", "items": [{{"label": "Light", "ref": "fact_id", "prefix": "",
+  "suffix": " km/s", "icon": "lightning"}}, ...2-3 items]}}: bars for amounts, sizes for how big things are (circle
+  areas), race for speeds.
+- {{"kind": "count", "groups": [{{"label": "Your cells", "ref": "fact_id", "suffix": " trillion", "icon": "cell"}}, ...2
+  groups], "unit": "trillion"}}: dots that pop in, to compare two counts ("10 germs for 1 cell").
+- {{"kind": "timeline", "points": [{{"year": "1982", "label": "2-4 words"}}, ...3-5], "now": index to highlight}}.
+- {{"kind": "steps", "items": [{{"icon": "...", "label": "2-4 words"}}, ...2-4]}}: cause and effect, in order.
+- {{"kind": "cards", "items": [{{"icon": "...", "tag": "1-2 words", "label": "2-4 words"}}, ...1-3]}}: things side by side.
+- {{"kind": "person", "name": "...", "role": "what they do, where", "note": "2-5 words"}}: the scientist or explorer
+  behind a finding, named in a source you cite.
+- {{"kind": "layers", "items": [{{"label": "outside"}}, ...2-5 going inwards], "name": "Jupiter"}}: only for something that
+  really has layers inside it (a planet, the Sun, Earth's air, skin), cut open. Never for steps or parts of an event.
+- {{"kind": "tilt", "light": "north" | "south" | "both"}}: Earth's tilt and the Sun's light (seasons, day length).
+Icons: lightning, sound, eye, ear, nose, tongue, hand, brain, heart, cell, bacteria, moon, star, sun, rocket, water,
+clock, scale, bulb, atom, fire, leaf, calendar, ruler, diamond, wind, magnet, planet, earth, globe, question, check,
+cross, car, plane, snail, thermometer, rain, snow, person, building, money.
+Numbers in a shot only come from "ref" (a fact or calculation); years and labels follow the same rules as narration.
+"pop": optional comic sound word for a dramatic moment, e.g. "BOOM!", "SPLASH!", "WHOOSH!": at most 2 in a reel,
+never on a beat with a shot.
+
 Return JSON only:
 {{"world": "EarthGlobe" | "Cosmos" | "HumanBody",
  "facts": [{{"id": "snake_case", "label": "short label", "value": number, "unit": "...", "url": "https://...", "quote": "exact words"}}],
@@ -62,7 +87,8 @@ Return JSON only:
  "beats": [{{"chapter": "THE QUESTION", "tag": "one word for where we are: a year, place, or body part", "headline": "...", "narration": "...", "refs": ["fact_id"],
             "url": "https://...", "quote": "exact words", "open": false,
             "stat": {{"ref": "id", "label": "SHORT LABEL", "prefix": "", "suffix": "", "decimals": 0}} or null,
-            "stamp": "..." or null, "world": {{...what the world shows during this beat...}}}}],
+            "stamp": "..." or null, "world": {{...what the world shows during this beat...}},
+            "shot": {{...}} or null, "pop": "..." or null}}],
  "subject": "the topic in 1-3 plain words people would search for, e.g. Black hole",
  "closing": {{"pass_on": "one short, surprising line about the answer that people will want to repeat to a friend, no numbers, true to the verdict",
              "share": "Send this to a friend who ... (fit the answer: 'still believes it' for a myth, 'doesn't believe it' if it's true)",
@@ -78,6 +104,108 @@ Return JSON only:
 
 WORLDS = ("EarthGlobe", "Cosmos", "HumanBody")  # video/src/worlds
 MAX_CALLOUTS = 4
+MAX_POPS = 2
+SHOT_ICONS = {"lightning", "sound", "eye", "ear", "nose", "tongue", "hand", "brain", "heart", "cell", "bacteria", "moon", "star",
+              "sun", "rocket", "water", "clock", "scale", "bulb", "atom", "fire", "leaf", "calendar", "ruler", "diamond", "wind",
+              "magnet", "planet", "earth", "globe", "question", "check", "cross", "car", "plane", "snail", "thermometer", "rain",
+              "snow", "person", "building", "money", "robot", "search", "link", "spark"}  # video/src/story/Shots.tsx
+MAX_DOTS = 60
+
+
+def _nice(v: float) -> str:
+    """30 not 30.0, 0.343 not 0.34."""
+    s = f"{v:.3g}" if abs(v) < 1 else _fmt(v)
+    return s[:-2] if s.endswith(".0") else s
+
+
+def _txt(x: Any, limit: int = 40) -> str:
+    """Short text for a shot, cut at a whole word ("Karolinska Institutet", never "Swede")."""
+    s = " ".join(str(x or "").split())
+    if len(s) <= limit:
+        return s
+    return (s[:limit + 1].rsplit(" ", 1)[0] or s[:limit]).rstrip(" ,;:-")
+
+
+def _icon(x: Any) -> str:
+    return str(x) if str(x) in SHOT_ICONS else "spark"
+
+
+def _shot(raw: Any, values: dict[str, float], allowed_numbers: set[str]) -> dict[str, Any] | None:
+    """A shot from the research, checked like the narration: its numbers come only from verified facts (via "ref"),
+    and any number in its words must already be allowed for the beat. Anything malformed means no shot, not a broken one."""
+    if not isinstance(raw, dict):
+        return None
+    kind = raw.get("kind")
+
+    def num(item: dict[str, Any]) -> tuple[float, str] | None:
+        if item.get("ref") not in values:
+            return None
+        v = values[item["ref"]]
+        suffix = str(item.get("suffix") or "")[:14].rstrip()
+        if suffix and suffix[0].isalnum():
+            suffix = " " + suffix  # "38 trillion", but "40%" stays together
+        return v, f"{_txt(item.get('prefix'), 6)}{_nice(v)}{suffix}"
+
+    try:
+        if kind == "compare":
+            items = []
+            for it in (raw.get("items") or [])[:3]:
+                got = num(it)
+                if not got:
+                    return None
+                items.append({"label": _txt(it.get("label"), 24), "value": got[0], "text": got[1], "icon": _icon(it.get("icon"))})
+            mode = raw.get("mode") if raw.get("mode") in ("bars", "sizes", "race") else "bars"
+            shot = {"kind": "compare", "mode": mode, "items": items} if len(items) >= 2 else None
+        elif kind == "count":
+            groups = []
+            for g in (raw.get("groups") or [])[:2]:
+                got = num(g)
+                if not got:
+                    return None
+                groups.append({"label": _txt(g.get("label"), 20), "value": got[0], "text": got[1],
+                               **({"icon": _icon(g["icon"])} if g.get("icon") else {})})
+            if len(groups) != 2:
+                return None
+            top = max(abs(g["value"]) for g in groups)
+            each = next(m * 10 ** k for k in range(-3, 16) for m in (1, 2, 5) if top / (m * 10 ** k) <= MAX_DOTS)
+            for g in groups:
+                g["n"] = max(1, round(abs(g.pop("value")) / each))
+            unit = _txt(raw.get("unit"), 16)
+            shot = {"kind": "count", "groups": groups, **({"each": f"each dot = {_nice(each)} {unit}".strip()} if each != 1 or unit else {})}
+        elif kind == "timeline":
+            points = [{"year": _txt(p.get("year"), 12), "label": _txt(p.get("label"), 28)} for p in (raw.get("points") or [])[:5]]
+            now = raw.get("now")
+            shot = {"kind": "timeline", "points": points, **({"now": now} if isinstance(now, int) and 0 <= now < len(points) else {})} \
+                if len(points) >= 2 else None
+        elif kind in ("steps", "cards"):
+            items = [{"icon": _icon(it.get("icon")), "label": _txt(it.get("label"), 30), **({"tag": _txt(it.get("tag"), 16)} if kind == "cards" and it.get("tag") else {})}
+                     for it in (raw.get("items") or [])[: (4 if kind == "steps" else 3)]]
+            shot = {"kind": kind, "items": items} if len(items) >= (2 if kind == "steps" else 1) else None
+        elif kind == "person":
+            shot = {"kind": "person", "name": _txt(raw.get("name"), 30), "role": _txt(raw.get("role"), 44),
+                    **({"note": _txt(raw.get("note"), 34)} if raw.get("note") else {})} if raw.get("name") and raw.get("role") else None
+        elif kind == "layers":
+            items = [{"label": _txt(it.get("label"), 22)} for it in (raw.get("items") or [])[:5]]
+            shot = {"kind": "layers", "items": items, **({"name": _txt(raw.get("name"), 20)} if raw.get("name") else {})} if len(items) >= 2 else None
+        elif kind == "tilt":
+            shot = {"kind": "tilt", "light": raw.get("light") if raw.get("light") in ("north", "south", "both") else "north"}
+        else:
+            return None
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not shot:
+        return None
+    # Words carry no numbers of their own: every one must be a verified fact or in the beat's quote.
+    words = " ".join(str(v) for k, v in _walk(shot) if k in ("label", "year", "tag", "note", "role", "name"))
+    return shot if _numbers(words) <= allowed_numbers else None
+
+
+def _walk(x: Any, key: str = "") -> list[tuple[str, Any]]:
+    if isinstance(x, dict):
+        return [kv for k, v in x.items() for kv in _walk(v, k)]
+    if isinstance(x, list):
+        return [kv for v in x for kv in _walk(v, key)]
+    return [(key, x)]
 SHARE_MYTH = "Send this to a friend who still believes it."
 SHARE_TRUE = "Send this to a friend who doesn't believe it."
 SHARE_OTHER = "Send this to a friend who should see this."
@@ -113,7 +241,9 @@ def _pass_on(close: dict[str, Any], one_liner: str) -> str:
 
 def _share(close: dict[str, Any]) -> str:
     line = str(close.get("share") or "").strip()
-    return line if line.lower().startswith("send this to a friend") and len(line.split()) <= 14 and not re.search(r"\d", line) else ""
+    if not (line.lower().startswith("send this to a friend") and len(line.split()) <= 14 and not re.search(r"\d", line)):
+        return ""
+    return line if line[-1] in ".!?" else line + "."
 
 
 def myth_first(scene: dict[str, Any]) -> dict[str, Any]:
@@ -213,8 +343,15 @@ def story(params: dict[str, Any]) -> RecipeResult:
                                  "world": b.get("world") or {}}
         if b.get("stamp"):
             scene["stamp"] = str(b["stamp"]).upper()
+        allowed_numbers = _allowed([values[x] for x in b.get("refs", []) if x in values]) | _numbers(str(b.get("quote") or ""))
+        shot = _shot(b.get("shot"), values, allowed_numbers)
+        if shot:
+            scene["shot"] = shot
+        pop = re.sub(r"[^A-Z!?' ]", "", str(b.get("pop") or "").upper())[:12].strip()
+        if pop and not shot and sum("pop" in s for s in scenes) < MAX_POPS:
+            scene["pop"] = pop
         st = b.get("stat") or {}
-        if st.get("ref") in values:
+        if st.get("ref") in values and not shot:
             scene["stat"] = {"value": round(values[st["ref"]], int(st.get("decimals") or 0)), "decimals": int(st.get("decimals") or 0),
                              "prefix": str(st.get("prefix") or ""), "suffix": str(st.get("suffix") or ""), "label": str(st.get("label", "")).upper()}
         scenes.append(scene)

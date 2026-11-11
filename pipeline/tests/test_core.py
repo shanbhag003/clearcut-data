@@ -555,5 +555,50 @@ class Reach(unittest.TestCase):
         self.assertFalse(KEYWORD_FIRST.match("Ever wondered about this?"))
 
 
+class Shots(unittest.TestCase):
+    V = {"light": 300000.0, "sound": 0.343, "cells": 30.0, "germs": 38.0}
+
+    def test_shot_numbers_come_only_from_verified_facts(self):
+        from reelbot.recipes.story import _shot
+        race = {"kind": "compare", "mode": "race", "items": [{"label": "Light", "ref": "light", "suffix": "km/s", "icon": "lightning"},
+                                                              {"label": "Sound", "ref": "sound", "suffix": " km/s", "icon": "sound"}]}
+        shot = _shot(race, self.V, set())
+        self.assertEqual([i["text"] for i in shot["items"]], ["300,000 km/s", "0.343 km/s"])
+        race["items"][1]["ref"] = "not_a_fact"
+        self.assertIsNone(_shot(race, self.V, set()))
+
+    def test_words_in_a_shot_cannot_sneak_in_numbers(self):
+        from reelbot.recipes.story import _shot
+        line = {"kind": "timeline", "points": [{"year": "1982", "label": "First"}, {"year": "1997", "label": "Second"}]}
+        self.assertIsNone(_shot(line, self.V, {"1982"}))
+        self.assertIsNotNone(_shot(line, self.V, {"1982", "1997"}))
+
+    def test_counts_become_dots_that_fit(self):
+        from reelbot.recipes.story import MAX_DOTS, _shot
+        shot = _shot({"kind": "count", "groups": [{"label": "Cells", "ref": "cells", "suffix": " trillion"},
+                                                  {"label": "Germs", "ref": "germs", "suffix": " trillion"}], "unit": "trillion"}, self.V, set())
+        self.assertEqual([g["n"] for g in shot["groups"]], [30, 38])
+        big = _shot({"kind": "count", "groups": [{"label": "a", "ref": "light"}, {"label": "b", "ref": "sound"}]}, self.V, set())
+        self.assertTrue(all(1 <= g["n"] <= MAX_DOTS for g in big["groups"]))
+
+    def test_unknown_shots_and_icons_are_safe(self):
+        from reelbot.recipes.story import _shot, _txt
+        self.assertIsNone(_shot({"kind": "hologram"}, self.V, set()))
+        self.assertIsNone(_shot("cards", self.V, set()))
+        cards = _shot({"kind": "cards", "items": [{"icon": "unicorn", "label": "x"}]}, self.V, set())
+        self.assertEqual(cards["items"][0]["icon"], "spark")
+        self.assertEqual(_txt("cell scientist, Karolinska Institutet, Sweden", 44), "cell scientist, Karolinska Institutet")
+
+    def test_every_shot_kind_and_icon_is_drawn(self):
+        from pathlib import Path
+        from reelbot.recipes.story import SHOT_ICONS
+        tsx = (Path(__file__).parents[2] / "video/src/story/Shots.tsx").read_text(encoding="utf-8")
+        rich = (Path(__file__).parents[2] / "video/src/scenes/rich.tsx").read_text(encoding="utf-8")
+        for kind in ("cards", "person", "compare", "count", "timeline", "steps", "layers", "tilt"):
+            self.assertIn(f'case "{kind}"', tsx)
+        for icon in SHOT_ICONS:
+            self.assertTrue(f"{icon}:" in tsx or f'case "{icon}"' in rich, icon)
+
+
 if __name__ == "__main__":
     unittest.main()

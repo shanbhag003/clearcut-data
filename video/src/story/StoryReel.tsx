@@ -1,5 +1,6 @@
 // Story mode: one world on screen for the whole reel, with the camera and the world's state changing
 // beat by beat, and the words on top: chapter, big headline, stats, stamps, karaoke captions.
+import { Pop, ShotView } from "./Shots";
 import React from "react";
 import { AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Background, counterText, Headline, Mono } from "../components/common";
@@ -76,13 +77,14 @@ const Stat: React.FC<{ beat: BeatScene }> = ({ beat }) => {
   );
 };
 
-const Stamp: React.FC<{ text?: string; low?: boolean }> = ({ text, low }) => {
+// Over a shot the stamp lands below it, so it never covers what the shot is showing.
+const Stamp: React.FC<{ text?: string; low?: boolean; under?: boolean }> = ({ text, low, under }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (!text) return null;
   const s = spring({ frame: frame - 8, fps, config: { damping: 9, mass: 0.6 } });
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: low ? 770 : 690, display: "flex", justifyContent: "center", opacity: Math.min(1, s * 2) }}>
+    <div style={{ position: "absolute", left: 0, right: 0, top: under ? 1150 : low ? 770 : 690, display: "flex", justifyContent: "center", opacity: Math.min(1, s * 2) }}>
       <div style={{ border: `9px solid ${colors.false}`, borderRadius: 22, padding: "14px 34px", background: "rgba(14,15,11,0.72)", color: colors.false,
         fontFamily: fonts.display, fontWeight: 700, fontSize: text.length > 14 ? 72 : 92, letterSpacing: -2, textAlign: "center", maxWidth: 880,
         transform: `scale(${interpolate(s, [0, 1], [1.8, 1])}) rotate(${interpolate(s, [0, 1], [-14, -5])}deg)` }}>
@@ -124,12 +126,15 @@ const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean }> = 
       <Headline text={beat.headline} size={86} maxLines={2} />
     </div>
     <Stat beat={beat} />
-    <Stamp text={beat.stamp} low={Boolean(beat.stat)} />
+    <ShotView shot={beat.shot} frames={beat.durationInFrames ?? frames} />
+    <Pop text={beat.pop} low={Boolean(beat.stamp)} />
+    <Stamp text={beat.stamp} low={Boolean(beat.stat)} under={Boolean(beat.shot)} />
     <QuestionCard beat={beat} />
     <Karaoke text={beat.narration} frames={beat.durationInFrames ?? frames} />
     {beat.audio ? <Audio src={staticFile(beat.audio)} /> : null}
     {sfx ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.22} /> : null}
     {sfx && beat.stat ? <Sequence from={4} layout="none"><Audio src={staticFile("sfx/tick.wav")} volume={0.5} /></Sequence> : null}
+    {sfx && beat.pop ? <Sequence from={6} layout="none"><Audio src={staticFile("sfx/thud.wav")} volume={0.9} /></Sequence> : null}
     {sfx && beat.stamp ? <Sequence from={8} layout="none"><Audio src={staticFile("sfx/thud.wav")} volume={0.8} /></Sequence> : null}
     {sfx && beat.card ? <Sequence from={4} layout="none"><Audio src={staticFile("sfx/pop.wav")} volume={0.5} /></Sequence> : null}
   </>
@@ -156,11 +161,14 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
   const room = (b?: BeatScene) => (b?.stat ? 130 : b?.stamp ? 90 : 0);
   const glide = interpolate(frame - starts[index], [0, 18], [0, 1], clamp);
   const worldDrop = room(beats[index - 1]) + (room(beats[index]) - room(beats[index - 1])) * (1 - Math.pow(1 - glide, 3));
+  // A shot takes the stage: the world steps back, darker and softer, then returns.
+  const dimOf = (b?: BeatScene) => (b?.shot ? 1 : 0);
+  const dim = dimOf(beats[index - 1]) + (dimOf(beats[index]) - dimOf(beats[index - 1])) * (1 - Math.pow(1 - glide, 3));
   return (
     <AbsoluteFill style={themeStyle(theme)}>
       <Background />
       {World ? (
-        <AbsoluteFill style={{ transform: `translateY(${worldDrop}px)` }}>
+        <AbsoluteFill style={{ transform: `translateY(${worldDrop}px) scale(${1 - dim * 0.06})`, opacity: 1 - dim * 0.9 }}>
           <World beats={beats} index={index} into={frame - starts[index]} frame={frame} data={worldData ?? {}} />
         </AbsoluteFill>
       ) : null}
