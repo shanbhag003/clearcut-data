@@ -115,7 +115,7 @@ export type Shot =
   | { kind: "count"; groups: { label: string; n: number; text: string; icon?: string }[]; each?: string }
   | { kind: "timeline"; points: { year: string; label: string }[]; now?: number }
   | { kind: "steps"; items: { icon: string; label: string }[] }
-  | { kind: "layers"; items: { label: string }[]; name?: string }
+  | { kind: "layers"; items: { label: string }[]; name?: string; body?: string }
   | { kind: "tilt"; light: "north" | "south" | "both" };
 /** EXPLAINED: one plain-language point, with the site it was checked on. */
 export type PointScene = SceneBase & { type: "point"; kicker: string; headline: string; body: string; icon: string; source: string };

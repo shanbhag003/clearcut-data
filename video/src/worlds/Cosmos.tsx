@@ -3,11 +3,13 @@
 //
 // beat.world: focus (sun | mercury | venus | earth | moon | mars | jupiter | saturn | blackhole), zoom (1 = the
 // whole system, 4 = close up), orbits 0-1, grid 0-1 (warped space-time around the focus), pull 0-1 (matter
-// falling toward the focus), swap 0-1 (the Sun replaced by a black hole), callout {label, sub}.
+// falling toward the focus), swap 0-1 (the Sun replaced by a black hole), probe 0-1 (a probe falling into the
+// focus, glowing, then on a parachute), callout {label, sub}.
 import React from "react";
 import { interpolate, random } from "remotion";
 import { colors, fonts } from "../theme";
 import type { WorldProps } from "./index";
+import { PlanetFace } from "./planets";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const inOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
@@ -27,6 +29,9 @@ const BODIES: Body[] = [
   { id: "saturn", orbit: 500, speed: 0.33, r: 31, light: "#F4E2B4", dark: "#80683A", rings: true },
   { id: "blackhole", orbit: 720, speed: 0.1, r: 52, light: "#000000", dark: "#000000" },
 ];
+
+// Saturn's rings: radius (in planet radii), width, opacity; the dark gap between the two bright ones is the Cassini Division.
+const RINGS: [number, number, number][] = [[1.35, 0.14, 0.45], [1.62, 0.2, 0.95], [1.88, 0.16, 0.85], [2.12, 0.1, 0.5]];
 
 const place = (b: Body, frame: number): [number, number] => {
   const a = (BODIES.indexOf(b) * 137 * Math.PI) / 180 + (frame / 900) * b.speed;
@@ -78,7 +83,15 @@ export const Cosmos: React.FC<WorldProps> = ({ beats, index, into, frame }) => {
   }
   const callout = next.callout as { label?: string; sub?: string } | undefined;
   const calloutIn = interpolate(into, [10, 24], [0, 1], clamp);
-  const r = (b: Body) => b.r * Math.pow(zoom, 0.82);
+  // Close-ups fill the frame: the focus planet grows well beyond its place in the system, up to about 300 pixels across.
+  const closeness = (z?: number) => Math.min(1, Math.max(0, ((z ?? 1) - 1.5) / 2.5));
+  const close = (id: string) => (prev.focus === id ? closeness(prev.zoom) * (1 - p) : 0) + (next.focus === id ? closeness(next.zoom) * p : 0);
+  const r = (b: Body) => {
+    const base = b.r * Math.pow(zoom, 0.82);
+    const target = b.id === "sun" ? 210 : b.rings ? 170 : 250; // ringed planets leave room for their rings
+    return b.id === "blackhole" || base >= target ? base : base + (target - base) * close(b.id);
+  };
+  const probe = num("probe", 0);
   const big = r(focus) > 90;
   const swap = num("swap", 0);
   const isHole = (w: Record<string, any>) => (w.focus === "blackhole" ? 1 : 0);
@@ -145,18 +158,15 @@ export const Cosmos: React.FC<WorldProps> = ({ beats, index, into, frame }) => {
               {b.id === "sun" && swap > 0.01 ? <g opacity={swap}>{hole("swap", x, y, size * 0.62)}</g> : null}
               <g opacity={b.id === "sun" ? 1 - swap : 1}>
               {b.id === "sun" ? <circle cx={x} cy={y} r={size * (2.5 + Math.sin(frame / 18) * 0.08)} fill="url(#corona)" /> : null}
-              {b.rings ? <ellipse cx={x} cy={y} rx={size * 2.1} ry={size * 0.62} fill="none" stroke="#E9D9A8" strokeOpacity={0.75} strokeWidth={Math.max(2, size * 0.2)} /> : null}
-              <circle cx={x} cy={y} r={size} fill={`url(#p-${b.id})`} />
-              {b.id === "earth" && size > 24 ? (
-                <g opacity={0.8}>
-                  <ellipse cx={x - size * 0.25} cy={y - size * 0.2} rx={size * 0.34} ry={size * 0.24} fill="#5C8F58" />
-                  <ellipse cx={x + size * 0.34} cy={y + size * 0.28} rx={size * 0.24} ry={size * 0.32} fill="#5C8F58" />
-                </g>
-              ) : null}
-              {b.id === "jupiter" ? [-0.4, -0.1, 0.25, 0.55].map((f) => (
-                <ellipse key={f} cx={x} cy={y + f * size} rx={size * Math.sqrt(1 - f * f) * 0.98} ry={size * 0.07} fill="#8C5A32" opacity={0.42} />
+              {b.rings ? RINGS.map(([k, w, o], i) => (
+                <ellipse key={i} cx={x} cy={y} rx={size * k} ry={size * k * 0.3} fill="none" stroke="#E9D9A8" strokeOpacity={o * 0.75} strokeWidth={Math.max(1, size * w)} />
               )) : null}
-              {b.rings ? <path d={`M${x - size * 2.1},${y} A${size * 2.1},${size * 0.62} 0 0 0 ${x + size * 2.1},${y}`} fill="none" stroke="#F1E3B8" strokeWidth={Math.max(2, size * 0.2)} /> : null}
+              {size > 14 ? <PlanetFace id={b.id} x={x} y={y} r={size} frame={frame} uid={`cosmos-${b.id}`} />
+                : <circle cx={x} cy={y} r={size} fill={`url(#p-${b.id})`} />}
+              {b.rings ? RINGS.map(([k, w, o], i) => (
+                <path key={i} d={`M${x - size * k},${y} A${size * k},${size * k * 0.3} 0 0 0 ${x + size * k},${y}`} fill="none" stroke="#F1E3B8" strokeOpacity={o}
+                  strokeWidth={Math.max(1, size * w)} />
+              )) : null}
               </g>
             </g>
           );
@@ -172,6 +182,34 @@ export const Cosmos: React.FC<WorldProps> = ({ beats, index, into, frame }) => {
           if (Math.hypot(dx, dy) < r(focus) * 1.2) return null;
           return <circle key={i} cx={sx + dx} cy={sy + dy} r={1.5 + t * 3} fill="#FFE7A8" opacity={pull * t} />;
         }) : null}
+        {/* A probe falling in: a hot streak on entry, then a parachute, drifting down into the clouds */}
+        {probe > 0.01 ? (() => {
+          const R = r(focus);
+          const t = interpolate(into, [4, 80], [0, 1], clamp);
+          const [x0, y0] = [sx + R * 0.5 + 280, sy - R - 330];
+          const [x1, y1] = [sx + R * 0.38, sy - R * 0.86];
+          const e = 1 - Math.pow(1 - t, 2);
+          const px = x0 + (x1 - x0) * e;
+          const py = y0 + (y1 - y0) * e;
+          const chute = interpolate(t, [0.42, 0.56], [0, 1], clamp);
+          const heat = interpolate(t, [0, 0.45], [1, 0], clamp);
+          return (
+            <g opacity={probe}>
+              <line x1={x0} y1={y0} x2={px} y2={py} stroke="#FF9A3C" strokeWidth={8} strokeLinecap="round" opacity={0.55 * heat} />
+              <circle cx={px} cy={py} r={30} fill="#FFB84D" opacity={0.55 * heat} filter="url(#soft)" />
+              {chute > 0.01 ? (
+                <g transform={`translate(${px} ${py}) scale(${chute * 1.8})`}>
+                  <path d="M-46,-58 Q0,-110 46,-58 Z" fill="#F3EEE3" stroke="#C9C2B4" strokeWidth={2} />
+                  <path d="M-46,-58 L-8,-8 M46,-58 L8,-8 M-16,-62 L-4,-8 M16,-62 L4,-8" stroke="#F3EEE3" strokeWidth={1.5} opacity={0.8} />
+                </g>
+              ) : null}
+              <g transform={`translate(${px} ${py}) scale(1.8)`}>
+                <path d="M-14,10 L14,10 L8,-10 L-8,-10 Z" fill="#D9DEE6" stroke="#5A6270" strokeWidth={2} />
+                <rect x={-15} y={8} width={30} height={7} rx={3} fill={heat > 0.05 ? "#FF7A1A" : "#8C6A4A"} />
+              </g>
+            </g>
+          );
+        })() : null}
       </svg>
       {callout?.label ? (
         <>

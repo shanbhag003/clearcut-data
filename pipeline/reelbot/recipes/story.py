@@ -53,7 +53,8 @@ headline in it.
   Pacific), winds 0-1, spikes (how many of "pillars" stand), pins (ids from "pins"), highlight (a country's English name).
 - "Cosmos" (space, gravity, time, light, physics). Fields: focus (sun | mercury | venus | earth | moon | mars | jupiter |
   saturn | blackhole), zoom (1 = solar system, 4 = close up), orbits 0-1, grid 0-1 (warped space-time around the focus),
-  pull 0-1 (matter falling in), swap 0-1 (the Sun replaced by a black hole of the same weight), callout {{"label": "...", "sub": "2-4 words"}}.
+  pull 0-1 (matter falling in), swap 0-1 (the Sun replaced by a black hole of the same weight), probe 0-1 (a spacecraft falling into the
+  focus: glowing on entry, then on a parachute; use it whenever the narration talks about a probe or lander), callout {{"label": "...", "sub": "2-4 words"}}.
 - "HumanBody" (the body, brain, health, life). Fields: focus (whole | brain | eyes | heart | lungs | gut | muscle | bone |
   blood | skin), flow 0-1 (blood moving), lens 0 or 1 (a microscope lens opens over the body; set one of these to show what's in
   it: red 1 for red blood cells, bacteria 1, neurons 1, or red and bacteria together to compare them), callout {{"label": "...", "sub": "2-4 words"}}.
@@ -73,8 +74,9 @@ like any other beat, so give a compare or count the same "url" and "quote" as th
 - {{"kind": "cards", "items": [{{"icon": "...", "tag": "1-2 words", "label": "2-4 words"}}, ...1-3]}}: things side by side.
 - {{"kind": "person", "name": "...", "role": "what they do, where", "note": "2-5 words"}}: the scientist or explorer
   behind a finding, named in a source you cite.
-- {{"kind": "layers", "items": [{{"label": "outside"}}, ...2-5 going inwards], "name": "Jupiter"}}: only for something that
-  really has layers inside it (a planet, the Sun, Earth's air, skin), cut open. Never for steps or parts of an event.
+- {{"kind": "layers", "body": "jupiter" | "saturn" | "earth" | "mars" | "moon" | "sun", "items": [{{"label": "outside"}},
+  ...2-5 going inwards], "name": "Jupiter"}}: the real planet, cut open to show its insides (gas giants show gas
+  thickening into liquid, with a fuzzy core). Only for something that really has layers inside it; never for steps.
 - {{"kind": "tilt", "light": "north" | "south" | "both"}}: Earth's tilt and the Sun's light (seasons, day length).
 Icons: lightning, sound, eye, ear, nose, tongue, hand, brain, heart, cell, bacteria, moon, star, sun, rocket, water,
 clock, scale, bulb, atom, fire, leaf, calendar, ruler, diamond, wind, magnet, planet, earth, globe, question, check,
@@ -113,6 +115,7 @@ SHOT_ICONS = {"lightning", "sound", "eye", "ear", "nose", "tongue", "hand", "bra
               "magnet", "planet", "earth", "globe", "question", "check", "cross", "car", "plane", "snail", "thermometer", "rain",
               "snow", "person", "building", "money", "robot", "search", "link", "spark"}  # video/src/story/Shots.tsx
 MAX_DOTS = 60
+PLANETS = ("sun", "mercury", "venus", "earth", "moon", "mars", "jupiter", "saturn")  # video/src/worlds/planets.tsx
 
 
 def _nice(v: float) -> str:
@@ -189,7 +192,9 @@ def _shot(raw: Any, values: dict[str, float], allowed_numbers: set[str]) -> dict
                     **({"note": _txt(raw.get("note"), 34)} if raw.get("note") else {})} if raw.get("name") and raw.get("role") else None
         elif kind == "layers":
             items = [{"label": _txt(it.get("label"), 22)} for it in (raw.get("items") or [])[:5]]
-            shot = {"kind": "layers", "items": items, **({"name": _txt(raw.get("name"), 20)} if raw.get("name") else {})} if len(items) >= 2 else None
+            body = str(raw.get("body") or "").lower()
+            shot = {"kind": "layers", "items": items, **({"name": _txt(raw.get("name"), 20)} if raw.get("name") else {}),
+                    **({"body": body} if body in PLANETS else {})} if len(items) >= 2 else None
         elif kind == "tilt":
             shot = {"kind": "tilt", "light": raw.get("light") if raw.get("light") in ("north", "south", "both") else "north"}
         else:

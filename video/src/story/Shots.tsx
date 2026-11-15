@@ -5,6 +5,7 @@ import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { colors, fonts } from "../theme";
 import { Icon } from "../scenes/rich";
+import { INSIDES, PlanetFace, PLANETS } from "../worlds/planets";
 import type { Shot } from "../types";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -306,47 +307,79 @@ const Steps: React.FC<{ shot: Extract<Shot, { kind: "steps" }> }> = ({ shot }) =
   );
 };
 
-// A planet cut open: the right half shows its layers, outside in, each one named.
+// A planet cut open: its real face, then a wedge sweeps open to show the layers, outside in. Gas giants have no
+// hard edges between layers, gas swirls in the outer ones, and a fuzzy core blurs into what is around it.
 const Layers: React.FC<{ shot: Extract<Shot, { kind: "layers" }> }> = ({ shot }) => {
   const frame = useCurrentFrame();
   const n = shot.items.length;
-  const cx = 340;
-  const cy = TOP + 300;
-  const R = 280;
-  const palette = ["#C98A4B", "#E0A458", "#F2C46D", "#FFE29A", "#FFF6D6"];
-  const turn = Math.sin(frame / 40) * 3;
+  const named = String(shot.name ?? "").toLowerCase().split(/\s+/).find((w) => (PLANETS as readonly string[]).includes(w));
+  const body = shot.body && shot.body !== "generic" ? shot.body : named ?? "generic";
+  const inside = INSIDES[body] ?? { colors: ["#C98A4B", "#E0A458", "#F2C46D", "#FFE29A", "#FFF6D6"], gas: false };
+  const cx = 330;
+  const cy = TOP + 330;
+  const R = 268;
+  const open = ease(interpolate(frame, [8, 36], [0, 1], clamp));
+  const a1 = -Math.PI / 2;
+  const a2 = a1 + open * (Math.PI / 2);
+  const radius = (k: number) => R * Math.pow(1 - k / n, inside.gas ? 0.8 : 1);
+  const colorOf = (k: number) => inside.colors[Math.round((k * (inside.colors.length - 1)) / Math.max(1, n - 1))];
+  const wedge = (r: number) => `M${cx},${cy} L${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} A${r},${r} 0 0 1 ${cx + r * Math.cos(a2)},${cy + r * Math.sin(a2)} Z`;
+  const fuzzy = (k: number) => k === n - 1 && (inside.gas || /fuzzy|soft|blur/i.test(shot.items[k].label));
+  const labelY = (k: number) => TOP + 50 + (k * (H - 150)) / Math.max(1, n - 1);
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
-        <defs><radialGradient id="shell" cx="35%" cy="30%"><stop offset="0%" stopColor="#8FA3B5" /><stop offset="100%" stopColor="#2A3440" /></radialGradient></defs>
-        <g transform={`rotate(${turn} ${cx} ${cy})`}>
-          <path d={`M${cx},${cy - R} A${R},${R} 0 0 0 ${cx},${cy + R} Z`} fill="url(#shell)" />
-          {shot.items.map((_, i) => {
-            const r = R * (1 - i / n);
-            const g = ease(interpolate(frame, [4 + i * 7, 22 + i * 7], [0, 1], clamp));
-            return <path key={i} d={`M${cx},${cy - r} A${r},${r} 0 0 1 ${cx},${cy + r} Z`} fill={palette[Math.min(i, 4)]} opacity={g} transform={`translate(${(1 - g) * 40} 0)`} />;
-          })}
-        </g>
-        {shot.items.map((_, i) => {
-          const rMid = R * (1 - (i + 0.5) / n);
-          const ang = -0.9 + (1.8 * i) / Math.max(1, n - 1);
-          const px = cx + Math.cos(ang) * rMid;
-          const py = cy + Math.sin(ang) * rMid;
-          const ly = TOP + 60 + (i * (H - 120)) / Math.max(1, n - 1);
-          const g = interpolate(frame, [14 + i * 7, 26 + i * 7], [0, 1], clamp);
-          return <path key={i} d={`M${px},${py} L700,${ly + 26}`} stroke={colors.ink} strokeOpacity={0.6 * g} strokeWidth={2.5} fill="none" />;
+        <defs>
+          <filter id="fuzz" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" /></filter>
+          <clipPath id="cut"><path d={wedge(R)} /></clipPath>
+        </defs>
+        <circle cx={cx} cy={cy} r={R + 24} fill={colors.accent} opacity={0.08} />
+        <PlanetFace id={body} x={cx} y={cy} r={R} frame={frame} uid="layers" />
+        {open > 0.01 ? (
+          <g>
+            {shot.items.map((_, k) => (
+              <path key={k} d={wedge(radius(k))} fill={colorOf(k)} filter={fuzzy(k) ? "url(#fuzz)" : undefined} />
+            ))}
+            {/* Gas giants: soft, dashed boundaries and swirling gas, not hard shells */}
+            <g clipPath="url(#cut)">
+              {inside.gas ? shot.items.map((_, k) => k === 0 ? null : (
+                <circle key={`b${k}`} cx={cx} cy={cy} r={radius(k)} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={3} strokeDasharray="6 10" />
+              )) : shot.items.map((_, k) => k === 0 ? null : (
+                <circle key={`b${k}`} cx={cx} cy={cy} r={radius(k)} fill="none" stroke="#000" strokeOpacity={0.25} strokeWidth={3} />
+              ))}
+              {inside.gas ? Array.from({ length: 40 }).map((_, i) => {
+                const k = i % Math.max(1, n - 1);
+                const rr = radius(k) - (radius(k) - radius(k + 1)) * (0.2 + 0.6 * ((i * 0.37) % 1));
+                const ang = a1 + (((frame * (0.006 + (i % 5) * 0.002) + i * 0.13) % 1) * Math.PI) / 2;
+                return <ellipse key={`g${i}`} cx={cx + rr * Math.cos(ang)} cy={cy + rr * Math.sin(ang)} rx={9} ry={3.5} fill="#FFFFFF" opacity={0.3}
+                  transform={`rotate(${(ang * 180) / Math.PI + 90} ${cx + rr * Math.cos(ang)} ${cy + rr * Math.sin(ang)})`} />;
+              }) : null}
+            </g>
+            {/* The two cut faces catch a little shadow, so the wedge reads as a hole */}
+            <path d={`M${cx},${cy} L${cx + R * Math.cos(a1)},${cy + R * Math.sin(a1)}`} stroke="#000" strokeOpacity={0.45} strokeWidth={6} />
+            <path d={`M${cx},${cy} L${cx + R * Math.cos(a2)},${cy + R * Math.sin(a2)}`} stroke="#000" strokeOpacity={0.45} strokeWidth={6} />
+          </g>
+        ) : null}
+        {shot.items.map((_, k) => {
+          const rMid = (radius(k) + (k === n - 1 ? 0 : radius(k + 1))) / 2;
+          const ang = -Math.PI / 4 + (k - (n - 1) / 2) * 0.12;
+          const g = interpolate(frame, [30 + k * 6, 42 + k * 6], [0, 1], clamp);
+          return <path key={k} d={`M${cx + rMid * Math.cos(ang)},${cy + rMid * Math.sin(ang)} L700,${labelY(k) + 24}`} stroke={colors.ink}
+            strokeOpacity={0.7 * g} strokeWidth={2.5} fill="none" />;
         })}
       </svg>
-      {shot.items.map((it, i) => {
-        const ly = TOP + 60 + (i * (H - 120)) / Math.max(1, n - 1);
-        const g = interpolate(frame, [14 + i * 7, 26 + i * 7], [0, 1], clamp);
+      {shot.items.map((it, k) => {
+        const g = interpolate(frame, [30 + k * 6, 42 + k * 6], [0, 1], clamp);
         return (
-          <div key={i} style={{ position: "absolute", left: 712, right: L - 40, top: ly, opacity: g, fontFamily: fonts.display, fontWeight: 700, fontSize: 38,
-            lineHeight: 1.08, color: i === n - 1 ? colors.accent : colors.ink }}>{it.label}</div>
+          <div key={k} style={{ position: "absolute", left: 712, right: L - 40, top: labelY(k), opacity: g, transform: `translateX(${(1 - g) * 20}px)`,
+            display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 22, height: 22, flex: "none", borderRadius: 6, background: colorOf(k), border: "2px solid rgba(255,255,255,0.4)" }} />
+            <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 36, lineHeight: 1.08, color: k === n - 1 ? colors.accent : colors.ink }}>{it.label}</div>
+          </div>
         );
       })}
-      {shot.name ? <div style={{ position: "absolute", left: cx - 260, width: 260, top: cy + R + 18, textAlign: "center", fontFamily: fonts.mono, fontSize: 28,
-        letterSpacing: 3, color: colors.muted }}>{shot.name.toUpperCase()}</div> : null}
+      {shot.name ? <div style={{ position: "absolute", left: cx - 220, width: 440, top: cy + R + 26, textAlign: "center", fontFamily: fonts.mono, fontSize: 30,
+        letterSpacing: 4, color: colors.muted }}>{shot.name.toUpperCase()}</div> : null}
     </div>
   );
 };

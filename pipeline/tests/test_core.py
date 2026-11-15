@@ -600,5 +600,21 @@ class Shots(unittest.TestCase):
             self.assertTrue(f"{icon}:" in tsx or f'case "{icon}"' in rich, icon)
 
 
+class Planets(unittest.TestCase):
+    def test_a_cut_away_shows_the_real_planet(self):
+        from reelbot.recipes.story import _shot
+        shot = _shot({"kind": "layers", "body": "Jupiter", "name": "Jupiter", "items": [{"label": "Cloud tops"}, {"label": "Fuzzy core"}]}, {}, set())
+        self.assertEqual(shot["body"], "jupiter")
+        odd = _shot({"kind": "layers", "body": "pluto", "items": [{"label": "a"}, {"label": "b"}]}, {}, set())
+        self.assertNotIn("body", odd)  # drawn as a plain sphere, never a wrong planet
+
+    def test_every_planet_the_research_can_name_is_drawn(self):
+        from pathlib import Path
+        from reelbot.recipes.story import PLANETS
+        tsx = (Path(__file__).parents[2] / "video/src/worlds/planets.tsx").read_text(encoding="utf-8")
+        for planet in PLANETS:
+            self.assertIn(f'"{planet}"', tsx)
+
+
 if __name__ == "__main__":
     unittest.main()

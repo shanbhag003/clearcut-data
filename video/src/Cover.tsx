@@ -2,10 +2,49 @@ import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Background, Content, Headline, Mono } from "./components/common";
 import { colors, fonts, SAFE, themeStyle } from "./theme";
-import type { Storyboard } from "./types";
+import type { BeatScene, Storyboard } from "./types";
+import { WORLDS } from "./worlds";
 
-/** The reel's cover on the profile grid: the claim, big, with a reason to tap. */
-export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme }) => {
+// Story reels: the beat that looks best on a grid. The closest close-up (or an open microscope lens), never the ending.
+const coverBeat = (beats: BeatScene[]) => {
+  let best = 0;
+  let score = -1;
+  beats.slice(0, -1).forEach((b, i) => {
+    const w = b.world ?? {};
+    const s = (Number(w.zoom) || 1) + (w.lens ? 2 : 0) + (w.focus && w.focus !== "whole" ? 0.5 : 0) - (b.stat ? 1 : 0);
+    if (s > score) [best, score] = [i, s];
+  });
+  return best;
+};
+
+/** The reel's cover on the profile grid: the reel's own world, big, with the myth under it and a reason to tap. */
+export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world, worldData }) => {
+  const World = world ? WORLDS[world] : undefined;
+  if (World) {
+    const beats = scenes as BeatScene[];
+    const at = coverBeat(beats);
+    const myth = beats[0]?.headline ?? "";
+    return (
+      <AbsoluteFill style={themeStyle(theme)}>
+        <Background />
+        {/* Instagram's grid shows the middle 1080 x 1440, so everything that matters sits between 240 and 1680 */}
+        <AbsoluteFill style={{ transform: "translateY(-60px) scale(1.12)", transformOrigin: "540px 880px" }}>
+          <World beats={beats.map((b, i) => (i === at ? { ...b, world: { ...b.world, callout: undefined } } : b))} index={at} into={120} frame={120}
+            data={worldData ?? {}} />
+        </AbsoluteFill>
+        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,0.9) 0%, rgba(14,15,11,0) 22%, rgba(14,15,11,0) 52%, rgba(14,15,11,0.96) 70%)" }} />
+        <div style={{ position: "absolute", top: 260, left: SAFE.side, display: "flex", alignItems: "center", gap: 14, fontFamily: fonts.mono, fontSize: 30,
+          letterSpacing: 2, color: colors.ink }}>
+          <div style={{ width: 22, height: 22, background: colors.brand, borderRadius: 4 }} />
+          <span>{brand}</span>
+        </div>
+        <div style={{ position: "absolute", left: SAFE.side, right: SAFE.side, top: 1190, display: "flex", flexDirection: "column", gap: 22 }}>
+          <Mono size={32} color={colors.accent} style={{ letterSpacing: 4 }}>MYTH OR FACT? · {label}</Mono>
+          <Headline text={myth} size={104} maxLines={3} still />
+        </div>
+      </AbsoluteFill>
+    );
+  }
   const hook = scenes.find((s) => s.type === "hook" || s.type === "beat");
   const headline = hook && "headline" in hook ? hook.headline : "";
   const image = hook && hook.type === "hook" ? hook.image : undefined;
