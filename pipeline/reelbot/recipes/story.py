@@ -269,7 +269,7 @@ def _tidy_world(scenes: list[dict[str, Any]]) -> None:
     for s in scenes:
         if not s["world"].get("callout"):
             continue
-        if left and not s.get("stat") and not s.get("stamp"):
+        if left and not s.get("stat") and not s.get("stamp") and not s.get("shot"):  # a label would ghost through behind a shot
             left -= 1
         else:
             s["world"] = {k: v for k, v in s["world"].items() if k != "callout"}

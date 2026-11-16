@@ -498,6 +498,9 @@ class StoryDirection(unittest.TestCase):
         _tidy_world(scenes)
         self.assertNotIn("callout", scenes[0]["world"])
         self.assertNotIn("callout", scenes[1]["world"])
+        shot = [{"tag": "x", "world": {"callout": {"label": "y"}}, "shot": {"kind": "cards"}}]
+        _tidy_world(shot)
+        self.assertNotIn("callout", shot[0]["world"])  # it would ghost through behind the shot
         self.assertEqual(sum("callout" in s["world"] for s in scenes), MAX_CALLOUTS)
         self.assertEqual({s["tag"] for s in scenes}, {""})  # a tag that never changes says nothing
 
