@@ -59,7 +59,7 @@ jobs:
     needs: handle
     if: needs.handle.outputs.has_jobs == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75 # a reel with a 3D set adds the set design, checks and renders
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
