@@ -6,7 +6,7 @@ import { AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurr
 import { Background, counterText, Headline, Mono } from "../components/common";
 import { colors, fonts, SAFE, themeStyle } from "../theme";
 import type { BeatScene, Storyboard } from "../types";
-import { WORLDS } from "../worlds";
+import { hasWorld, WorldView } from "../worlds/view";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 export const BEAT_TAIL = 4; // beats run straight into each other, keeping the pace of the voice
@@ -140,7 +140,7 @@ const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean }> = 
   </>
 );
 
-export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, worldData, sfx = false }) => {
+export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, worldData, worldFallback, sfx = false }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const beats = scenes as BeatScene[];
@@ -156,7 +156,6 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
       break;
     }
   }
-  const World = world ? WORLDS[world] : undefined;
   // Big words need room: the world glides down while a stat or stamp is on screen.
   const room = (b?: BeatScene) => (b?.stat ? 130 : b?.stamp ? 90 : 0);
   const glide = interpolate(frame - starts[index], [0, 18], [0, 1], clamp);
@@ -167,9 +166,9 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
   return (
     <AbsoluteFill style={themeStyle(theme)}>
       <Background />
-      {World ? (
+      {hasWorld(world, worldFallback) ? (
         <AbsoluteFill style={{ transform: `translateY(${worldDrop}px) scale(${1 - dim * 0.06})`, opacity: 1 - dim * 0.9 }}>
-          <World beats={beats} index={index} into={frame - starts[index]} frame={frame} data={worldData ?? {}} />
+          <WorldView world={world} fallback={worldFallback} beats={beats} index={index} into={frame - starts[index]} frame={frame} data={worldData ?? {}} />
         </AbsoluteFill>
       ) : null}
       {/* Top and bottom fall away to dark, so words always read over the world. */}

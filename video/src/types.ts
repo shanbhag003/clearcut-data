@@ -162,6 +162,8 @@ export type Storyboard = {
   /** Story mode: the world that stays on screen (video/src/worlds), and its data. */
   world?: string;
   worldData?: Record<string, any>;
+  /** A shared world to draw if `world` is a set written for this reel and it fails. */
+  worldFallback?: string;
   /** Play the synthesised sound effects in public/sfx/. */
   sfx?: boolean;
   scenes: Scene[];

@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Background, Content, Headline, Mono } from "./components/common";
 import { colors, fonts, SAFE, themeStyle } from "./theme";
 import type { BeatScene, Storyboard } from "./types";
-import { WORLDS } from "./worlds";
+import { hasWorld, WorldView } from "./worlds/view";
 
 // Story reels: the beat that looks best on a grid. The closest close-up (or an open microscope lens), never the ending.
 const coverBeat = (beats: BeatScene[]) => {
@@ -19,9 +19,8 @@ const coverBeat = (beats: BeatScene[]) => {
 };
 
 /** The reel's cover on the profile grid: the reel's own world, big, with the myth under it and a reason to tap. */
-export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world, worldData }) => {
-  const World = world ? WORLDS[world] : undefined;
-  if (World) {
+export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world, worldData, worldFallback }) => {
+  if (hasWorld(world, worldFallback)) {
     const beats = scenes as BeatScene[];
     const at = coverBeat(beats);
     const myth = beats[0]?.headline ?? "";
@@ -30,7 +29,7 @@ export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world
         <Background />
         {/* Instagram's grid shows the middle 1080 x 1440, so everything that matters sits between 240 and 1680 */}
         <AbsoluteFill style={{ transform: "translateY(-60px) scale(1.12)", transformOrigin: "540px 880px" }}>
-          <World beats={beats.map((b, i) => (i === at ? { ...b, world: { ...b.world, callout: undefined } } : b))} index={at} into={120} frame={120}
+          <WorldView world={world} fallback={worldFallback} beats={beats.map((b, i) => (i === at ? { ...b, world: { ...b.world, callout: undefined } } : b))} index={at} into={120} frame={120}
             data={worldData ?? {}} />
         </AbsoluteFill>
         <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,0.9) 0%, rgba(14,15,11,0) 22%, rgba(14,15,11,0) 52%, rgba(14,15,11,0.96) 70%)" }} />

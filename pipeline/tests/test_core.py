@@ -627,5 +627,57 @@ class WholeLists(unittest.TestCase):
         self.assertEqual(len(_shot({"kind": "cards", "items": senses}, {}, set())["items"]), 5)
 
 
+class Sets(unittest.TestCase):
+    GOOD = """import React from "react";
+import { random } from "remotion";
+import type { WorldProps } from "../worlds";
+import { beatCam, type Cam, makeIso, Stage } from "./kit";
+const CAMS: Cam[] = [
+  { x: 1, y: 1, zoom: 40 },
+  { x: 2, y: 1, zoom: 50 },
+];
+export const Set: React.FC<WorldProps> = ({ index, into }) => {
+  const iso = makeIso(beatCam(CAMS, index, into));
+  return <Stage>{iso.label({ x: 1, y: 1, text: "Inner ear", sub: "Balance" })}</Stage>;
+};
+"""
+
+    def test_a_good_set_passes(self):
+        from reelbot.sets import check_code
+        self.assertEqual(check_code(self.GOOD, 2), [])
+
+    def test_a_set_never_puts_numbers_on_screen(self):
+        from reelbot.sets import check_code
+        bad = self.GOOD.replace('text: "Inner ear"', 'text: "5 senses"')
+        self.assertTrue(any("number" in p for p in check_code(bad, 2)))
+
+    def test_code_between_tags_is_not_text(self):
+        from reelbot.sets import check_code
+        code = self.GOOD.replace("return <Stage>", "const add = (x: number, y: number, el: unknown) => el;\n  add(3.9, 2.1, (\n    <g />\n  ), 3);\n  return <Stage>")
+        self.assertEqual(check_code(code, 2), [])
+        self.assertTrue(check_code(self.GOOD.replace("</Stage>", "<text>12 senses</text></Stage>"), 2))
+
+    def test_one_camera_per_beat_and_safe_imports(self):
+        from reelbot.sets import check_code
+        self.assertTrue(any("cameras" in p for p in check_code(self.GOOD, 3)))
+        sneaky = self.GOOD.replace('import { random } from "remotion";', 'import { random } from "remotion";\nimport fs from "fs";')
+        self.assertTrue(any("imports" in p for p in check_code(sneaky, 2)))
+        self.assertTrue(any("Math.random" in p for p in check_code(self.GOOD + "const jitter = Math.random();\n", 2)))
+
+    def test_with_a_set_only_the_most_useful_cards_stay(self):
+        from reelbot.sets import fewer_shots
+        kinds = ["steps", "cards", "count", "person", "tilt", "compare"]
+        scenes = [{"shot": {"kind": k, "items": [{}] * (5 if k == "cards" else 2)}} for k in kinds] + [{"headline": "no shot"}]
+        kept = [s["shot"]["kind"] for s in fewer_shots(scenes) if s.get("shot")]
+        self.assertEqual(sorted(kept), ["cards", "compare", "count"])  # a five-item list, a count, a comparison
+
+    def test_sets_are_off_unless_switched_on(self):
+        import os
+        from reelbot.sets import enabled
+        os.environ.pop("SETS", None)
+        self.assertFalse(enabled({"params": {}}))
+        self.assertTrue(enabled({"params": {"set": True}}))
+
+
 if __name__ == "__main__":
     unittest.main()

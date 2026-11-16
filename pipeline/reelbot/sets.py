@@ -1,0 +1,297 @@
+"""The set designer: a detailed 3D scene built for one reel, like a model on a table, that changes on every beat.
+
+The shared worlds (globe, solar system, body) look the same in every reel on their subject. A set is written
+for one topic: Claude designs it from the reel's beats and writes it as a Remotion component with the kit in
+video/src/sets/kit.tsx (isometric boxes, houses, water, trees, paths that draw themselves, pinned labels).
+Every beat must change something in it, and the camera glides between beats.
+
+A set has to pass, in order: a code check (allowed imports only, no numbers typed into text), the TypeScript
+compiler, a render, and a look at the rendered frames. One fix round at each step; if it still fails, the
+reel keeps its shared world. A set that throws at render time also falls back (video/src/worlds/view.tsx).
+Sets are off for daily reels until switched on (config SETS or a topic's params "set": true).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any, Callable
+
+from . import config
+from .llm import LLMUnavailable, look_json, write_code
+
+SETS_DIR = config.VIDEO_DIR / "src" / "sets"
+EMPTY_REGISTRY = '''// Sets the set designer wrote for the reel being rendered. The pipeline rewrites this file and adds one
+// .tsx per set before a render, then puts this empty version back afterwards.
+import type React from "react";
+import type { WorldProps } from "../worlds";
+
+export const SETS: Record<string, React.FC<WorldProps>> = {};
+'''
+
+SET_PROMPT = """You are the production designer for clearcut.data, a science-myths channel of vertical 9:16 reels. Build the
+ONE detailed 3D set this reel happens in, as a Remotion component, using the isometric kit below.
+
+THE STANDARD (a top channel we're matching): the whole reel happens on one beautifully detailed model of the topic,
+seen from above at an angle like a model on a table (a slab with a thick edge). Every beat, something visibly
+happens IN the model that shows what the narration says: walls get built, water fills a moat, the city glows red
+when it burns, buildings fall, new ones rise, a route draws itself, a light turns on. The camera glides to where
+the action is. Labels are pinned to exact spots ("Moat", "Church Gate"). It is rich: dozens of objects of several
+kinds, not five boxes. It never looks like a slide or a chart.
+
+TOPIC: {topic}
+THE ANSWER: {answer}
+THE PICTURE THE SCRIPT USES: {analogy}
+
+THE BEATS (index: chapter | headline | narration | what else is on screen):
+{beats}
+
+Notes on the beats:
+- Beats marked [SHOT] cover the middle of the screen with an explainer card while your set is dimmed behind it:
+  keep the camera calm there, nothing important needs to happen.
+- Beats marked [STAT] or [STAMP] put a big number or stamp over the upper middle: keep the action lower.
+- The last beat is the ending: fly back to the first beat's camera, so the reel loops.
+
+DESIGN IT
+1. Choose the set: the one physical place or object where this topic's story can be shown happening (for a myth
+   about seasons, a tilted Earth model with a lamp-Sun on a table; about the senses, a cut-away head with an ear,
+   eye, nose and tongue as detailed rooms; about lightning, a town under a storm cloud). Recognisable at a glance.
+2. Plan every beat: what changes in the model, and where the camera goes. Something new must happen on every
+   beat that isn't [SHOT].
+3. Build it with lots of believable detail (buildings with roofs, trees, water, terrain, small props) arranged
+   with intent, using deterministic random("seed") for scatter. 150 to 400 shapes in total.
+
+THE KIT (video/src/sets/kit.tsx, the only helpers you have):
+```tsx
+{kit}
+```
+
+A COMPLETE EXAMPLE SET (a different topic; match its structure and quality, never its content):
+```tsx
+{example}
+```
+
+FILE CONTRACT
+- Imports, exactly these and nothing else (use what you need):
+    import React from "react";
+    import {{ interpolate, random }} from "remotion";
+    import type {{ WorldProps }} from "../worlds";
+    import {{ beatCam, type Bounds, type Cam, ease, fitCam, grow, makeIso, mix, shade, since, Stage, until }} from "./kit";
+- Export: `export const Set: React.FC<WorldProps> = ({{ beats, index, into, frame }}) => {{ ... }}`
+- `CAMS` has exactly {n} cameras, one per beat; the last one equals the first.
+- Draw everything inside <Stage>; it fades out anything above y 410 or below y 1350 (headline above, captions below).
+- Declare `const BOUNDS: Bounds = {{ x0, x1, y0, y1, z1 }}` (your model's extent) and frame wide shots, the first beat
+  and the last beat with `fitCam(BOUNDS, yaw)`, which fits the whole model in the scene area. Close-ups set their own
+  camera on the spot that matters (zoom 1.6 to 3 times the wide zoom, keeping cx/cy from the wide camera); cropping
+  the model at the sides in a close-up is fine.
+- Labels: `iso.label` with WORDS only (no digits anywhere in text you put on screen), at most 2 visible at once,
+  short (1-3 words, sub 1-3 words).
+- Deterministic and pure: no Math.random, Date, fetch, window, document, timers, images or other imports.
+- Smooth: things appear with `since`/`grow` over 20-60 frames, never pop. Keep gentle life in still beats
+  (water glints, glows pulsing with frame, slight movement).
+{fix}"""
+
+REVIEW_PROMPT = """These are frames from a 9:16 science reel, saved at HALF size (540x960). Open each listed file with the Read tool.
+Each is the last frame of one beat. The middle of each frame is a 3D set built for this reel: {idea}
+
+{beats}
+
+Judge the set the way a viewer would. Fail it only for real problems:
+- you can't tell what the model is meant to be, or it looks like random boxes
+- the set doesn't show what its beat says (judge beats without [SHOT]; [SHOT] beats have a card on top)
+- a WIDE shot with the model cut off (close-ups that crop the model at the sides are fine and intended; the
+  model fades out near the headline and captions by design)
+- labels unreadable, overlapping each other, or any number written in the set
+- broken drawing: shapes in the wrong order (far things over near ones), stray polygons, empty frames
+
+Return JSON: {{"pass": true|false, "problems": ["beat N: problem and the concrete fix", ...], "praise": "what works"}}"""
+
+ALLOWED_IMPORTS = {"react", "remotion", "../worlds", "./kit"}
+BANNED = re.compile(r"\b(fetch|XMLHttpRequest|window|document|globalThis|eval|Function|require|localStorage|sessionStorage|"
+                    r"process|staticFile|Img|Audio|Video|OffthreadVideo|IFrame|setTimeout|setInterval|Date)\b|Math\.random|import\s*\(")
+# Text written between tags on one line, e.g. <text>5 senses</text>; code that spans lines is not text.
+TYPED_NUMBER = re.compile(r"(?<=[\w\"'}])>([^<>{}\n();=]*\d[^<>{}\n();=]*)<")
+LABEL_DIGITS = re.compile(r"\b(?:text|sub)\s*:\s*[\"'`][^\"'`]*\d[^\"'`]*[\"'`]")
+
+
+def enabled(topic: dict[str, Any]) -> bool:
+    return bool(topic.get("params", {}).get("set")) or os.environ.get("SETS", "").lower() in ("1", "true", "on")
+
+
+def check_code(code: str, n_beats: int) -> list[str]:
+    problems = []
+    imports = set(re.findall(r"^\s*import\b[^;]*?from\s+[\"']([^\"']+)[\"']", code, re.M))
+    if extra := imports - ALLOWED_IMPORTS:
+        problems.append(f"imports not allowed: {', '.join(sorted(extra))}")
+    if m := BANNED.search(code):
+        problems.append(f"uses {m.group(0)!r}, which is not allowed")
+    if "export const Set" not in code:
+        problems.append("must export `const Set`")
+    for rx in (TYPED_NUMBER, LABEL_DIGITS):
+        if m := rx.search(code):
+            if m.group(0).strip(" ><"):
+                problems.append(f"puts a number on screen ({m.group(0).strip()[:50]!r}); the set shows words only")
+                break
+    cams = re.search(r"const CAMS\s*:\s*Cam\[\]\s*=\s*\[(.*?)\n\];", code, re.S)
+    if not cams:
+        problems.append("needs `const CAMS: Cam[] = [ ... ];` with one camera per beat")
+    else:  # each camera: an object literal with a zoom, a fitCam(...), or a name like WIDE
+        k = len(re.findall(r"\{[^{}]*zoom[^{}]*\}|fitCam\(|^\s*[A-Z_]+\s*,?\s*(?://.*)?$", cams.group(1), re.M))
+        if k != n_beats:
+            problems.append(f"CAMS has {k} cameras; it needs exactly {n_beats}, one per beat")
+    return problems
+
+
+def _beats(scenes: list[dict[str, Any]]) -> str:
+    out = []
+    for i, s in enumerate(scenes):
+        marks = " ".join(m for m, on in (("[SHOT]", s.get("shot")), ("[STAT]", s.get("stat")), ("[STAMP]", s.get("stamp")),
+                                         ("[ENDING]", i == len(scenes) - 1)) if on)
+        shot = f" (card: {s['shot'].get('kind')})" if s.get("shot") else ""
+        out.append(f"{i}: {s.get('chapter', '')} | {str(s.get('headline', '')).replace('*', '')} | {s.get('narration', '')} {marks}{shot}".rstrip())
+    return "\n".join(out)
+
+
+# With a set, the story is told in the model, so explainer cards are kept for what only they can show:
+# counts and comparisons first, whole lists next; a set beats a generic card for everything else.
+SHOT_PRIORITY = ["count", "compare", "timeline", "cards", "person", "layers", "tilt", "steps"]
+MAX_SHOTS_WITH_SET = 3
+
+
+def fewer_shots(scenes: list[dict[str, Any]], keep: int = MAX_SHOTS_WITH_SET) -> list[dict[str, Any]]:
+    def rank(s: dict[str, Any]) -> tuple[int, int]:
+        kind = s["shot"].get("kind")
+        big_list = kind == "cards" and len(s["shot"].get("items", [])) >= 4
+        return (0 if big_list else 1 + SHOT_PRIORITY.index(kind) if kind in SHOT_PRIORITY else 99, 0)
+    with_shot = sorted((i for i, s in enumerate(scenes) if s.get("shot")), key=lambda i: rank(scenes[i]))
+    drop = set(with_shot[keep:])
+    return [{k: v for k, v in s.items() if k != "shot"} if i in drop else s for i, s in enumerate(scenes)]
+
+
+def _name(draft_id: str) -> str:
+    return "s_" + re.sub(r"\W", "_", draft_id)
+
+
+def _write_registry(name: str | None) -> None:
+    if not name:
+        (SETS_DIR / "index.ts").write_text(EMPTY_REGISTRY, encoding="utf-8")
+        return
+    body = EMPTY_REGISTRY.replace('import type { WorldProps } from "../worlds";\n',
+                                  f'import type {{ WorldProps }} from "../worlds";\nimport {{ Set as {name} }} from "./{name}";\n')
+    (SETS_DIR / "index.ts").write_text(body.replace("= {};", f"= {{ {name} }};"), encoding="utf-8")
+
+
+def cleanup() -> None:
+    for f in SETS_DIR.glob("s_*.tsx"):
+        f.unlink()
+    _write_registry(None)
+
+
+def _write(topic: str, answer: str, analogy: str, scenes: list[dict[str, Any]], fix: str = "") -> str:
+    return write_code(SET_PROMPT.format(
+        topic=topic, answer=answer or "(see the beats)", analogy=analogy or "(none)", beats=_beats(scenes), n=len(scenes),
+        kit=(SETS_DIR / "kit.tsx").read_text(encoding="utf-8"), example=(SETS_DIR / "Example.tsx").read_text(encoding="utf-8"),
+        fix=fix,
+    ))
+
+
+def design(
+    draft_id: str,
+    scenes: list[dict[str, Any]],
+    topic: str,
+    answer: str,
+    analogy: str,
+    render_stills: Callable[[str], Path],
+    previous: dict[str, Any] | None = None,
+    log: list[str] | None = None,
+) -> dict[str, Any]:
+    """Returns {"name", "code"} for a set that passed every check, or {} to keep the shared world. Never raises.
+    `render_stills(name)` renders the reel's still frames with that set as its world and returns the folder."""
+    log = log if log is not None else []
+    name = _name(draft_id)
+    prior = (previous or {}).get("set") or {}
+    try:
+        code = prior.get("code") or _write(topic, answer, analogy, scenes)
+        fixes = 0
+
+        def rewrite(problem: str) -> str:
+            nonlocal fixes
+            fixes += 1
+            return write_code(SET_PROMPT.format(
+                topic=topic, answer=answer or "(see the beats)", analogy=analogy or "(none)", beats=_beats(scenes), n=len(scenes),
+                kit=(SETS_DIR / "kit.tsx").read_text(encoding="utf-8"), example=(SETS_DIR / "Example.tsx").read_text(encoding="utf-8"),
+                fix=f"\nTHE PREVIOUS VERSION FAILED. Fix this, keep everything that worked:\n{problem}\n\nTHE PREVIOUS VERSION:\n```tsx\n{code}\n```"))
+
+        # 1. Code check.
+        if problems := check_code(code, len(scenes)):
+            code = rewrite("; ".join(problems))
+            if problems := check_code(code, len(scenes)):
+                log.append(f"set: dropped at code check ({'; '.join(problems)})")
+                return {"failed_code": code}
+        # 2. Compile.
+        for attempt in (1, 2):
+            (SETS_DIR / f"{name}.tsx").write_text(code, encoding="utf-8")
+            _write_registry(name)
+            errors = _compile(name)
+            if not errors:
+                break
+            if attempt == 2:
+                log.append(f"set: dropped (doesn't compile: {errors[:200]})")
+                cleanup()
+                return {}
+            code = rewrite("TypeScript errors:\n" + errors)
+            if problems := check_code(code, len(scenes)):
+                log.append(f"set: dropped after a fix ({'; '.join(problems)})")
+                cleanup()
+                return {}
+        # 3. Render and look.
+        for attempt in (1, 2):
+            frames = render_stills(name)
+            verdict = _review(frames, scenes, topic)
+            ok = bool(verdict.get("pass", True))
+            problems = [str(p) for p in verdict.get("problems", [])][:8]
+            log.append(f"set: look check {attempt}: {'passed' if ok else 'failed: ' + '; '.join(problems)[:300]}")
+            if ok:
+                return {"name": name, "code": code, "praise": str(verdict.get("praise", ""))[:200]}
+            if attempt == 2:
+                break
+            new = rewrite("The rendered frames were rejected:\n- " + "\n- ".join(problems))
+            if check_code(new, len(scenes)):
+                break
+            code = new
+            (SETS_DIR / f"{name}.tsx").write_text(code, encoding="utf-8")
+            if _compile(name):
+                break
+        log.append("set: didn't pass its checks; the reel keeps its shared world")
+        cleanup()
+        return {"failed_code": code}
+    except (LLMUnavailable, subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
+        log.append(f"set skipped ({str(e)[:160]}); the reel keeps its shared world")
+        cleanup()
+        return {}
+
+
+def _compile(name: str) -> str:
+    """TypeScript errors in this set's file, or "" if it compiles."""
+    npx =shutil.which("npx") or "npx"
+    proc = subprocess.run([npx, "tsc", "--noEmit", "-p", "."], cwd=config.VIDEO_DIR, capture_output=True, text=True,
+                          encoding="utf-8", timeout=240, shell=False)
+    lines = [ln.split(": error ", 1)[-1][:200] for ln in (proc.stdout + proc.stderr).splitlines() if f"sets/{name}.tsx" in ln.replace("\\", "/")]
+    if proc.returncode and not lines:
+        return (proc.stdout + proc.stderr)[-400:]
+    return "\n".join(lines[:8])
+
+
+def _review(frames_dir: Path, scenes: list[dict[str, Any]], topic: str) -> dict[str, Any]:
+    lines = []
+    for i, s in enumerate(scenes):
+        mark = " [SHOT]" if s.get("shot") else ""
+        lines.append(f"- scene-{i}.png: beat {i}{mark}: {str(s.get('headline', '')).replace('*', '')} / {s.get('narration', '')}")
+    try:
+        out = look_json(REVIEW_PROMPT.format(idea=topic, beats="\n".join(lines)), str(frames_dir))
+    except LLMUnavailable:
+        return {"pass": True, "problems": []}
+    return out if isinstance(out, dict) else {"pass": True, "problems": []}

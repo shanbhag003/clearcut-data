@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, director, telegram, visuals
+from . import config, director, sets, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
@@ -207,6 +207,19 @@ def produce(
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
     if result.world:
         storyboard.update(world=result.world, worldData=result.world_data)
+    built_set: dict[str, Any] = {}
+    if result.world and sets.enabled(topic):
+        # A 3D set written for this reel replaces the shared world; if it fails its checks, the world stays.
+        def set_stills(name: str) -> Path:
+            _render(dict(storyboard, world=name, worldFallback=result.world), out_dir, stills_only=True)
+            return out_dir / "frames"
+
+        scenes = sets.fewer_shots(scenes)  # the set tells the story; cards only where they add something
+        storyboard["scenes"] = scenes
+        built_set = sets.design(draft_id, scenes, topic["claim"], result.summary, str(result.raw.get("research", {}).get("analogy", "")),
+                                set_stills, previous, log)
+        if built_set.get("name"):
+            storyboard.update(world=built_set["name"], worldFallback=result.world)
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)
@@ -239,6 +252,7 @@ def produce(
         _render(storyboard, out_dir)
     finally:
         director.cleanup()
+        sets.cleanup()
 
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     draft = {
@@ -272,6 +286,7 @@ def produce(
         "checks": checks,
         "storyboard": storyboard,
         "director": directed,
+        "set": built_set,
     }
     return draft, out_dir
 
