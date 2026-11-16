@@ -5,7 +5,7 @@
 // World units: x to the right-back, y to the left-back, z up. The camera looks at (x, y, z) with a zoom
 // (pixels per unit) and a yaw (degrees) to orbit. Everything is drawn back to front: use `iso.sort`.
 import React from "react";
-import { interpolate } from "remotion";
+import { interpolate, random } from "remotion";
 
 export type Cam = { x: number; y: number; z?: number; zoom: number; yaw?: number; cx?: number; cy?: number };
 type P3 = [number, number, number];
@@ -50,7 +50,7 @@ export const SCENE = { left: 40, right: 1040, top: 500, bottom: 1240 };
 
 /** A camera that frames the whole model inside the scene area (between the headline and the captions), from
  * this yaw. Use it for wide shots, and for the first and last beat. `margin` < 1 leaves breathing room. */
-export const fitCam = (b: Bounds, yaw = 0, margin = 0.9): Cam => {
+export const fitCam = (b: Bounds, yaw = 0, margin = 0.97): Cam => {
   const probe = makeIso({ x: 0, y: 0, zoom: 1, yaw, cx: 0, cy: 0 });
   const corners = [b.x0, b.x1].flatMap((x) => [b.y0, b.y1].flatMap((y) => [0, b.z1 ?? 2].map((z) => probe.p(x, y, z))));
   const xs = corners.map((c) => c[0]);
@@ -113,7 +113,32 @@ export const makeIso = (cam: Cam) => {
   );
 
   /** Any footprint pulled up into a solid: a building, a wall segment, a hill block. h can animate from 0. */
-  const prism = (o: { base: P2[]; z?: number; h: number; color: string; top?: string; key?: string; opacity?: number; edge?: string }) => {
+  type Windows = { lit?: number; seed?: string; color?: string; size?: number };
+  /** Rows of windows on one wall; `lit` of them glow (0 = dark, 1 = all lit). */
+  const windowsOn = (face: P3[], h: number, w: Windows, base: string, key: string) => {
+    const [a, b] = [face[0], face[1]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const size = w.size ?? 0.42;
+    const cols = Math.max(1, Math.floor(len / size));
+    const rows = Math.max(1, Math.floor(h / (size * 1.25)));
+    const out: React.ReactNode[] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const u0 = (c + 0.25) / cols;
+        const u1 = (c + 0.75) / cols;
+        const v0 = a[2] + (r + 0.3) * (h / rows);
+        const v1 = a[2] + (r + 0.75) * (h / rows);
+        const at = (u: number, z: number): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, z];
+        const on = random(`${w.seed ?? key}${r}-${c}`) < (w.lit ?? 0.6);
+        out.push(<polygon key={`${key}w${r}-${c}`} points={pts([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)])}
+          fill={on ? w.color ?? "#FFD27A" : shade(base, -0.55)} opacity={on ? 0.95 : 0.7} />);
+      }
+    }
+    return out;
+  };
+
+  const prism = (o: { base: P2[]; z?: number; h: number; color: string; top?: string; key?: string; opacity?: number; edge?: string;
+    windows?: Windows; shadow?: boolean }) => {
     const z0 = o.z ?? 0;
     const z1 = z0 + Math.max(0.001, o.h);
     const sides: { d: number; el: React.ReactNode }[] = [];
@@ -123,23 +148,38 @@ export const makeIso = (cam: Cam) => {
       if (!faceVisible(face)) return;
       const nx = y2 - y1;
       const ny = -(x2 - x1);
-      sides.push({ d: depth((x1 + x2) / 2, (y1 + y2) / 2), el: <polygon key={i} points={pts(face)} fill={shade(o.color, lightOf(nx, ny))} stroke={o.edge ?? "rgba(0,0,0,0.25)"} strokeWidth={1} /> });
+      const fill = shade(o.color, lightOf(nx, ny));
+      sides.push({ d: depth((x1 + x2) / 2, (y1 + y2) / 2), el: (
+        <g key={i}>
+          <polygon points={pts(face)} fill={fill} stroke={o.edge ?? "rgba(0,0,0,0.25)"} strokeWidth={1} />
+          {o.windows && o.h > 0.5 ? windowsOn(face, o.h, o.windows, fill, `${o.key ?? "p"}${i}`) : null}
+        </g>
+      ) });
     });
+    // A soft shadow falls to the lower right of anything standing on the ground.
+    const shadow = (o.shadow ?? true) && z0 <= 0.05 && o.h > 0.15
+      ? <polygon points={pts(o.base.map(([x, y]) => [x + o.h * 0.45, y - o.h * 0.1, z0 + 0.01] as P3))} fill="#000" opacity={0.22} /> : null;
+    const top = o.base.map(([x, y]) => [x, y, z1] as P3);
     return (
       <g key={o.key} opacity={o.opacity ?? 1}>
+        {shadow}
         {sides.sort((a, b) => a.d - b.d).map((s) => s.el)}
-        <polygon points={pts(o.base.map(([x, y]) => [x, y, z1] as P3))} fill={o.top ?? shade(o.color, 0.18)} stroke={o.edge ?? "rgba(0,0,0,0.2)"} strokeWidth={1} />
+        <polygon points={pts(top)} fill={o.top ?? shade(o.color, 0.18)} stroke={o.edge ?? "rgba(0,0,0,0.2)"} strokeWidth={1} />
+        {/* a thin lit rim along the top, so solids read crisply against a dark board */}
+        <polygon points={pts(top)} fill="none" stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth={1.2} />
       </g>
     );
   };
 
   /** A box: x, y is its back corner, w along x, d along y, h up. */
-  const box = (o: { x: number; y: number; z?: number; w: number; d: number; h: number; color: string; top?: string; key?: string; opacity?: number; edge?: string }) =>
-    prism({ base: [[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.d], [o.x, o.y + o.d]], z: o.z, h: o.h, color: o.color, top: o.top, key: o.key, opacity: o.opacity, edge: o.edge });
+  const box = (o: { x: number; y: number; z?: number; w: number; d: number; h: number; color: string; top?: string; key?: string; opacity?: number; edge?: string;
+    windows?: Windows; shadow?: boolean }) =>
+    prism({ base: [[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.d], [o.x, o.y + o.d]], z: o.z, h: o.h, color: o.color, top: o.top, key: o.key,
+      opacity: o.opacity, edge: o.edge, windows: o.windows, shadow: o.shadow });
 
   /** The board the whole scene sits on, with a thick edge, like a model on a table. */
   const slab = (o: { x: number; y: number; w: number; d: number; h?: number; color: string; key?: string }) =>
-    box({ x: o.x, y: o.y, z: -(o.h ?? 1.2), w: o.w, d: o.d, h: o.h ?? 1.2, color: shade(o.color, -0.35), top: o.color, key: o.key, edge: "rgba(255,255,255,0.08)" });
+    box({ x: o.x, y: o.y, z: -(o.h ?? 1.2), w: o.w, d: o.d, h: o.h ?? 1.2, color: shade(o.color, -0.35), top: o.color, key: o.key, edge: "rgba(255,255,255,0.08)", shadow: false });
 
   /** A house: a box with a pitched roof, ridge along x (or along y with `turn`). */
   const house = (o: { x: number; y: number; z?: number; w: number; d: number; h: number; roof?: number; color: string; roofColor?: string; turn?: boolean; key?: string; opacity?: number }) => {
@@ -271,11 +311,94 @@ export const makeIso = (cam: Cam) => {
     );
   };
 
+  /** A tall building with lit windows and a roof cap: towers, labs, offices, hospitals. */
+  const tower = (o: { x: number; y: number; z?: number; w: number; d: number; h: number; color: string; lit?: number; seed?: string; cap?: string; key?: string; opacity?: number }) => (
+    <g key={o.key} opacity={o.opacity ?? 1}>
+      {box({ x: o.x, y: o.y, z: o.z, w: o.w, d: o.d, h: o.h, color: o.color, windows: { lit: o.lit ?? 0.6, seed: o.seed ?? o.key }, key: `${o.key}b` })}
+      {box({ x: o.x + o.w * 0.15, y: o.y + o.d * 0.15, z: (o.z ?? 0) + o.h, w: o.w * 0.7, d: o.d * 0.7, h: 0.18, color: o.cap ?? shade(o.color, -0.2), shadow: false, key: `${o.key}c` })}
+    </g>
+  );
+
+  /** A whole neighbourhood: a grid of blocks with streets between, each lot a house or a tower. Returns items for
+   * `sort` (spread it into your list), so it mixes correctly with everything else. */
+  const city = (o: { x: number; y: number; w: number; d: number; seed: string; lot?: number; street?: number; tall?: number; lit?: number;
+    colors?: string[]; roofColor?: string; height?: number; skip?: (x: number, y: number) => boolean }) => {
+    const lot = o.lot ?? 1.1;
+    const street = o.street ?? 0.35;
+    const colors = o.colors ?? ["#C9B79C", "#B8A28A", "#D6C7AE", "#A99582"];
+    const items: { x: number; y: number; el: React.ReactNode }[] = [];
+    for (let gx = o.x; gx + lot <= o.x + o.w + 1e-6; gx += lot + street) {
+      for (let gy = o.y; gy + lot <= o.y + o.d + 1e-6; gy += lot + street) {
+        if (o.skip?.(gx, gy)) continue;
+        const r = random(`${o.seed}${gx.toFixed(2)}-${gy.toFixed(2)}`);
+        const color = colors[Math.floor(r * 97) % colors.length];
+        const k = `${o.seed}${gx.toFixed(1)}-${gy.toFixed(1)}`;
+        const el = r < (o.tall ?? 0.2)
+          ? tower({ x: gx + 0.08, y: gy + 0.08, w: lot - 0.16, d: lot - 0.16, h: (o.height ?? 1) * (1.6 + r * 2.4), color, lit: o.lit, key: k })
+          : house({ x: gx + 0.1, y: gy + 0.12, w: lot - 0.2, d: lot - 0.3, h: (o.height ?? 1) * (0.45 + r * 0.5), color, roofColor: o.roofColor, turn: r > 0.55, key: k });
+        items.push({ x: gx + lot / 2, y: gy + lot / 2, el });
+      }
+    }
+    return items;
+  };
+
+  /** A tiny person (a body and a head), for scale and life. Animate x/y to make them walk. */
+  const figure = (o: { x: number; y: number; z?: number; color?: string; s?: number; key?: string; opacity?: number }) => {
+    const s = o.s ?? 1;
+    return (
+      <g key={o.key} opacity={o.opacity ?? 1}>
+        {cylinder({ x: o.x, y: o.y, z: o.z, r: 0.09 * s, h: 0.32 * s, color: o.color ?? "#E8E1D3", n: 8 })}
+        {ball({ x: o.x, y: o.y, z: (o.z ?? 0) + 0.32 * s, r: 0.08 * s, color: "#F1D6B8", key: `${o.key ?? `${o.x}${o.y}`}hd` })}
+      </g>
+    );
+  };
+
+  /** A hill or mountain: stacked tiers, darker at the bottom. */
+  const hill = (o: { x: number; y: number; r: number; h: number; color?: string; tiers?: number; key?: string }) => {
+    const n = o.tiers ?? 4;
+    const c = o.color ?? "#3E6B47";
+    return (
+      <g key={o.key}>
+        {Array.from({ length: n }, (_, i) => cylinder({ x: o.x, y: o.y, z: (o.h / n) * i, r: o.r * (1 - i / (n + 0.6)), h: o.h / n, color: shade(c, i * 0.07), n: 14, key: `${o.key}t${i}` }))}
+      </g>
+    );
+  };
+
+  /** A street lamp with a warm glow; `on` 0 to 1. */
+  const lamp = (o: { x: number; y: number; z?: number; on?: number; key?: string }) => (
+    <g key={o.key}>
+      {cylinder({ x: o.x, y: o.y, z: o.z, r: 0.04, h: 0.9, color: "#3A3F48", n: 6 })}
+      {glow({ x: o.x, y: o.y, z: (o.z ?? 0) + 0.95, r: 0.7, color: "#FFC86B", opacity: o.on ?? 1, key: `${o.key}g` })}
+    </g>
+  );
+
+  /** A low fence or wall along a line of points. */
+  const fence = (points: P2[], o: { h?: number; color?: string; z?: number; key?: string } = {}) => (
+    <g key={o.key}>
+      {points.slice(1).map(([x2, y2], i) => {
+        const [x1, y1] = points[i];
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const [nx, ny] = [(-(y2 - y1) / len) * 0.06, ((x2 - x1) / len) * 0.06];
+        return <React.Fragment key={i}>{prism({ base: [[x1 - nx, y1 - ny], [x2 - nx, y2 - ny], [x2 + nx, y2 + ny], [x1 + nx, y1 + ny]], z: o.z, h: o.h ?? 0.3, color: o.color ?? "#8A7A66", shadow: false })}</React.Fragment>;
+      })}
+    </g>
+  );
+
+  /** Scatter: n positions inside a rectangle, deterministic, with a little minimum spacing. */
+  const scatter = (n: number, area: { x: number; y: number; w: number; d: number }, seed: string, gap = 0.5): P2[] => {
+    const out: P2[] = [];
+    for (let i = 0; out.length < n && i < n * 12; i++) {
+      const q: P2 = [area.x + random(`${seed}x${i}`) * area.w, area.y + random(`${seed}y${i}`) * area.d];
+      if (out.every(([x, y]) => Math.hypot(x - q[0], y - q[1]) >= gap)) out.push(q);
+    }
+    return out;
+  };
+
   /** Draw a list back to front: give each item its anchor point. */
   const sort = (items: { x: number; y: number; z?: number; el: React.ReactNode }[]) =>
     items.map((it) => ({ d: depth(it.x, it.y, it.z ?? 0), el: it.el })).sort((a, b) => a.d - b.d).map((it, i) => <React.Fragment key={i}>{it.el}</React.Fragment>);
 
-  return { p, depth, ground, prism, box, house, slab, cylinder, ball, tree, water, path, glow, label, sort, zoom: cam.zoom };
+  return { p, depth, ground, prism, box, house, tower, city, figure, hill, lamp, fence, scatter, slab, cylinder, ball, tree, water, path, glow, label, sort, zoom: cam.zoom };
 };
 
 /** The SVG every set draws into: full frame, with a soft table-top vignette under the scene. The model fades out

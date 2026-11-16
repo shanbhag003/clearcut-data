@@ -56,13 +56,24 @@ Notes on the beats:
 - The last beat is the ending: fly back to the first beat's camera, so the reel loops.
 
 DESIGN IT
-1. Choose the set: the one physical place or object where this topic's story can be shown happening (for a myth
-   about seasons, a tilted Earth model with a lamp-Sun on a table; about the senses, a cut-away head with an ear,
-   eye, nose and tongue as detailed rooms; about lightning, a town under a storm cloud). Recognisable at a glance.
-2. Plan every beat: what changes in the model, and where the camera goes. Something new must happen on every
-   beat that isn't [SHOT].
-3. Build it with lots of believable detail (buildings with roofs, trees, water, terrain, small props) arranged
-   with intent, using deterministic random("seed") for scatter. 150 to 400 shapes in total.
+1. Choose the set: one real, physical place or object where this topic's story can be shown happening, built as
+   a detailed miniature (for seasons: a tabletop orrery with a lamp-Sun and a tilted Earth on its arm, a little
+   town on each hemisphere; for the senses: a town that IS the body, with the brain as the town hall and each sense
+   a recognisable building - an observatory for sight, a concert hall for hearing, a bakery for smell, a cafe for
+   taste - wired to it; for lightning: a prairie town under a storm cloud, with a farmhouse far away). Concepts
+   become real things people know at a glance. Never abstract pads, plain cubes, floating icons or game pieces.
+2. One hero centrepiece, big and detailed, in the middle of the model (the town hall, the dam, the orrery), with
+   the rest arranged around it with intent: districts, roads, water, hills, trees, people.
+3. Plan every beat: what changes in the model and where the camera goes. Something new must happen on every beat
+   that isn't [SHOT]: things get built or switched on, fill, glow, move along a path, change colour, fall down.
+4. Density: the wide shot shows at least 120 objects (use iso.city for neighbourhoods, iso.scatter for trees and
+   people, iso.tower for big buildings with lit windows, iso.hill, iso.lamp, iso.fence, iso.figure). A close-up
+   must still be full of detail.
+5. Fill the tall frame: build the model about twice as long as it is wide (say 12 x 26 units) and turn it with a
+   yaw of 40 to 50 degrees (or -40 to -50) so its long side runs up the screen. A square board looks small and
+   leaves half the frame empty. The wide shot should fill most of the scene area.
+6. Look: a dark slate or deep green board, warm cream and terracotta buildings, lit windows, one accent colour for
+   the action (glows, paths, highlights), soft drop shadows. Rich, calm, premium, like an architectural model.
 
 THE KIT (video/src/sets/kit.tsx, the only helpers you have):
 ```tsx
@@ -102,6 +113,9 @@ Each is the last frame of one beat. The middle of each frame is a 3D set built f
 Judge the set the way a viewer would. Fail it only for real problems:
 - you can't tell what the model is meant to be, or it looks like random boxes
 - the set doesn't show what its beat says (judge beats without [SHOT]; [SHOT] beats have a card on top)
+- it looks sparse, abstract or cheap: plain cubes, flat pads, floating icons or game pieces instead of a detailed
+  miniature of real things (buildings, people, water, trees), or big empty areas of plain board
+- the wide shot leaves most of the scene area empty (a small model in the middle of a big dark frame)
 - a WIDE shot with the model cut off (close-ups that crop the model at the sides are fine and intended; the
   model fades out near the headline and captions by design)
 - labels unreadable, overlapping each other, or any number written in the set
