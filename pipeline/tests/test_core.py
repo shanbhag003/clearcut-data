@@ -616,5 +616,13 @@ class Planets(unittest.TestCase):
             self.assertIn(f'"{planet}"', tsx)
 
 
+class WholeLists(unittest.TestCase):
+    def test_the_five_senses_are_five_cards(self):
+        from reelbot.recipes.story import _shot
+        senses = [{"icon": i, "tag": t, "label": t} for i, t in
+                  (("eye", "Sight"), ("ear", "Hearing"), ("hand", "Touch"), ("tongue", "Taste"), ("nose", "Smell"))]
+        self.assertEqual(len(_shot({"kind": "cards", "items": senses}, {}, set())["items"]), 5)
+
+
 if __name__ == "__main__":
     unittest.main()

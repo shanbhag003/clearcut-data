@@ -11,7 +11,8 @@ const coverBeat = (beats: BeatScene[]) => {
   let score = -1;
   beats.slice(0, -1).forEach((b, i) => {
     const w = b.world ?? {};
-    const s = (Number(w.zoom) || 1) + (w.lens ? 2 : 0) + (w.focus && w.focus !== "whole" ? 0.5 : 0) - (b.stat ? 1 : 0);
+    const filled = w.lens && (w.red || w.bacteria || w.neurons); // an empty lens is a blank disc: never a cover
+    const s = (Number(w.zoom) || 1) + (filled ? 2 : 0) + (w.focus && w.focus !== "whole" ? 0.5 : 0) - (b.stat ? 1 : 0) - (b.shot ? 0.3 : 0);
     if (s > score) [best, score] = [i, s];
   });
   return best;

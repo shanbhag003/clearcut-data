@@ -95,7 +95,9 @@ export const HumanBody: React.FC<WorldProps> = ({ beats, index, into, frame }) =
   const cx = a.x + (b.x - a.x) * p;
   const cy = a.y + (b.y - a.y) * p;
   // The lens is either open or shut: half a lens only looks like a mistake.
-  const lens = Math.round(prev.lens ?? 0) + (Math.round(next.lens ?? 0) - Math.round(prev.lens ?? 0)) * p;
+  // An empty lens is a blank red disc, so a lens only opens when something is set to be inside it.
+  const lensOf = (w: Record<string, any>) => (Math.round(w.lens ?? 0) && (w.red || w.bacteria || w.neurons) ? 1 : 0);
+  const lens = lensOf(prev) + (lensOf(next) - lensOf(prev)) * p;
   const flow = num("flow", 0.6);
   const [ca, cb] = [inLens(prev), inLens(next)];
   const red = ca.red + (cb.red - ca.red) * p;

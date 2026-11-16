@@ -71,7 +71,8 @@ like any other beat, so give a compare or count the same "url" and "quote" as th
   groups], "unit": "trillion"}}: dots that pop in, to compare two counts ("10 germs for 1 cell").
 - {{"kind": "timeline", "points": [{{"year": "1982", "label": "2-4 words"}}, ...3-5], "now": index to highlight}}.
 - {{"kind": "steps", "items": [{{"icon": "...", "label": "2-4 words"}}, ...2-4]}}: cause and effect, in order.
-- {{"kind": "cards", "items": [{{"icon": "...", "tag": "1-2 words", "label": "2-4 words"}}, ...1-3]}}: things side by side.
+- {{"kind": "cards", "items": [{{"icon": "...", "tag": "1-2 words", "label": "2-4 words"}}, ...1-6]}}: things side by side.
+  When a beat names a list ("the five senses", "the four seasons"), show every item in it, never a few of them.
 - {{"kind": "person", "name": "...", "role": "what they do, where", "note": "2-5 words"}}: the scientist or explorer
   behind a finding, named in a source you cite.
 - {{"kind": "layers", "body": "jupiter" | "saturn" | "earth" | "mars" | "moon" | "sun", "items": [{{"label": "outside"}},
@@ -185,7 +186,7 @@ def _shot(raw: Any, values: dict[str, float], allowed_numbers: set[str]) -> dict
                 if len(points) >= 2 else None
         elif kind in ("steps", "cards"):
             items = [{"icon": _icon(it.get("icon")), "label": _txt(it.get("label"), 30), **({"tag": _txt(it.get("tag"), 16)} if kind == "cards" and it.get("tag") else {})}
-                     for it in (raw.get("items") or [])[: (4 if kind == "steps" else 3)]]
+                     for it in (raw.get("items") or [])[: (4 if kind == "steps" else 6)]]
             shot = {"kind": kind, "items": items} if len(items) >= (2 if kind == "steps" else 1) else None
         elif kind == "person":
             shot = {"kind": "person", "name": _txt(raw.get("name"), 30), "role": _txt(raw.get("role"), 44),

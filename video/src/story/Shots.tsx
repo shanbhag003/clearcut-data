@@ -66,29 +66,42 @@ const ShotIcon: React.FC<{ name: string; size?: number; color?: string }> = ({ n
   return <Icon name={name} size={size} color={color} />;
 };
 
-// 1-3 cards that rise in one after another, each an icon over a short label (the reference's "Cotton ships out").
+// Cards that rise in one after another, each an icon over a short label (the reference's "Cotton ships out").
+// Up to 6, so a list is always shown whole: the five senses are five cards, in one row of 3 and one of 2.
 const Cards: React.FC<{ shot: Extract<Shot, { kind: "cards" }> }> = ({ shot }) => {
   const frame = useCurrentFrame();
   const n = shot.items.length;
-  const w = Math.min(420, (W - (n - 1) * 24) / n);
+  const twoRows = n > 3;
+  const perRow = twoRows ? (n === 4 ? 2 : 3) : n;
+  const rows = twoRows ? [shot.items.slice(0, perRow), shot.items.slice(perRow)] : [shot.items];
+  const gap = twoRows ? 18 : 24;
+  const w = Math.min(twoRows ? 300 : 420, (W - (perRow - 1) * gap) / perRow);
+  const h = twoRows ? 290 : 420;
+  let i = -1;
   return (
-    <div style={{ position: "absolute", left: L, width: W, top: TOP + 90, display: "flex", justifyContent: "center", gap: 24 }}>
-      {shot.items.map((c, i) => {
-        const s = spring({ frame: frame - i * 9, fps: 30, config: { damping: 14, mass: 0.7 } });
-        return (
-          <div key={i} style={{ width: w, height: 420, background: CARD, border: `2px solid ${colors.faint}`, borderRadius: 26, padding: 28,
-            display: "flex", flexDirection: "column", justifyContent: "space-between", opacity: Math.min(1, s * 1.5),
-            transform: `translateY(${(1 - s) * 80}px) rotate(${(1 - s) * (i - (n - 1) / 2) * 6}deg)` }}>
-            <div style={{ display: "flex", justifyContent: "center", paddingTop: 24, transform: `translateY(${Math.sin((frame + i * 20) / 22) * 6}px)` }}>
-              <ShotIcon name={c.icon} size={n === 1 ? 190 : 150} />
-            </div>
-            <div>
-              {c.tag ? <div style={{ fontFamily: fonts.mono, fontSize: 26, letterSpacing: 2, color: colors.accent, marginBottom: 8 }}>{c.tag.toUpperCase()}</div> : null}
-              <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: n === 3 ? 36 : 44, lineHeight: 1.1, color: colors.ink }}>{c.label}</div>
-            </div>
-          </div>
-        );
-      })}
+    <div style={{ position: "absolute", left: L, width: W, top: TOP + (twoRows ? 10 : 90), display: "flex", flexDirection: "column", gap }}>
+      {rows.map((row, ri) => (
+        <div key={ri} style={{ display: "flex", justifyContent: "center", gap }}>
+          {row.map((c) => {
+            i += 1;
+            const k = i;
+            const s = spring({ frame: frame - k * (twoRows ? 6 : 9), fps: 30, config: { damping: 14, mass: 0.7 } });
+            return (
+              <div key={k} style={{ width: w, height: h, background: CARD, border: `2px solid ${colors.faint}`, borderRadius: 24, padding: twoRows ? 20 : 28,
+                display: "flex", flexDirection: "column", justifyContent: "space-between", opacity: Math.min(1, s * 1.5),
+                transform: `translateY(${(1 - s) * 80}px) rotate(${(1 - s) * (k % perRow - (perRow - 1) / 2) * 6}deg)` }}>
+                <div style={{ display: "flex", justifyContent: "center", paddingTop: twoRows ? 8 : 24, transform: `translateY(${Math.sin((frame + k * 20) / 22) * 6}px)` }}>
+                  <ShotIcon name={c.icon} size={twoRows ? 104 : n === 1 ? 190 : 150} />
+                </div>
+                <div>
+                  {c.tag ? <div style={{ fontFamily: fonts.mono, fontSize: twoRows ? 24 : 26, letterSpacing: 2, color: colors.accent, marginBottom: 6 }}>{c.tag.toUpperCase()}</div> : null}
+                  <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: twoRows ? 32 : n === 3 ? 36 : 44, lineHeight: 1.1, color: colors.ink }}>{c.label}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 };
