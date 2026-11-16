@@ -6,6 +6,7 @@
 // (pixels per unit) and a yaw (degrees) to orbit. Everything is drawn back to front: use `iso.sort`.
 import React from "react";
 import { interpolate, random } from "remotion";
+import { Human, humanAt, type Organ } from "./human";
 
 export type Cam = { x: number; y: number; z?: number; zoom: number; yaw?: number; cx?: number; cy?: number };
 type P3 = [number, number, number];
@@ -394,11 +395,144 @@ export const makeIso = (cam: Cam) => {
     return out;
   };
 
+  /** A rounded solid (an organ, a head, a cloud, a body part): an ellipsoid with radii rx (along x), ry (along y),
+   * rz (up), resting with its bottom at z. `glow` 0 to 1 makes it light up from inside. */
+  const ellipsoid = (o: { x: number; y: number; z?: number; rx: number; ry: number; rz: number; color: string; glow?: number; key?: string; opacity?: number; shadow?: boolean }) => {
+    const zc = (o.z ?? 0) + o.rz;
+    const [sx, sy] = p(o.x, o.y, zc);
+    const hx = Math.hypot(o.rx, o.ry) * C * cam.zoom;
+    const hy = Math.hypot((o.rx + o.ry) * 0.5 * S, o.rz) * cam.zoom;
+    const id = `ell-${o.key ?? `${o.x}-${o.y}-${o.z ?? 0}`}`.replace(/\W/g, "");
+    const lit = o.glow ?? 0;
+    const [gx, gy] = p(o.x, o.y, o.z ?? 0);
+    return (
+      <g key={o.key} opacity={o.opacity ?? 1}>
+        <defs>
+          <radialGradient id={id} cx="36%" cy="30%" r="80%">
+            <stop offset="0%" stopColor={shade(o.color, 0.45 + lit * 0.3)} />
+            <stop offset="55%" stopColor={shade(o.color, lit * 0.2)} />
+            <stop offset="100%" stopColor={shade(o.color, -0.5 + lit * 0.3)} />
+          </radialGradient>
+        </defs>
+        {(o.shadow ?? (o.z ?? 0) <= 0.05) ? <ellipse cx={gx + hx * 0.25} cy={gy} rx={hx * 0.95} ry={hx * 0.42} fill="#000" opacity={0.22} /> : null}
+        {lit > 0.01 ? <ellipse cx={sx} cy={sy} rx={hx * 1.5} ry={hy * 1.5} fill={o.color} opacity={0.25 * lit} /> : null}
+        <ellipse cx={sx} cy={sy} rx={hx} ry={hy} fill={`url(#${id})`} stroke="rgba(0,0,0,0.25)" strokeWidth={1} />
+      </g>
+    );
+  };
+
+  /** A round tube through 3D points: a nerve, a pipe, a vein, a cable. It draws itself with `progress`, and
+   * `pulse` (0 to 1, e.g. (frame % 60) / 60) sends a bright signal along it. */
+  const tube = (points: P3[], o: { color: string; width?: number; progress?: number; pulse?: number; key?: string; opacity?: number }) => {
+    const w = (o.width ?? 0.12) * cam.zoom;
+    const s2 = points.map(([x, y, z]) => p(x, y, z));
+    const lens = s2.slice(1).map(([x, y], i) => Math.hypot(x - s2[i][0], y - s2[i][1]));
+    const total = lens.reduce((a, b) => a + b, 0) || 1;
+    const at = (t: number): P2 => {
+      let left = total * Math.min(1, Math.max(0, t));
+      for (let i = 0; i < lens.length; i++) {
+        if (left <= lens[i]) {
+          const f = left / (lens[i] || 1);
+          return [s2[i][0] + (s2[i + 1][0] - s2[i][0]) * f, s2[i][1] + (s2[i + 1][1] - s2[i][1]) * f];
+        }
+        left -= lens[i];
+      }
+      return s2[s2.length - 1];
+    };
+    const n = 40;
+    const prog = o.progress ?? 1;
+    const d = "M" + Array.from({ length: n + 1 }, (_, i) => at((i / n) * prog).map((v) => v.toFixed(1)).join(",")).join(" L");
+    const sig = o.pulse !== undefined && prog > 0.99 ? at(o.pulse) : null;
+    return (
+      <g key={o.key} opacity={o.opacity ?? 1}>
+        <path d={d} fill="none" stroke={shade(o.color, -0.5)} strokeWidth={w + 3} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={d} fill="none" stroke={o.color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={d} fill="none" stroke={shade(o.color, 0.5)} strokeWidth={Math.max(1, w * 0.3)} strokeLinecap="round" strokeLinejoin="round" opacity={0.7}
+          transform="translate(-1 -1)" />
+        {sig ? <circle cx={sig[0]} cy={sig[1]} r={w * 1.3 + 4} fill="#FFF6C8" opacity={0.95} /> : null}
+        {sig ? <circle cx={sig[0]} cy={sig[1]} r={w * 3 + 10} fill={o.color} opacity={0.35} /> : null}
+      </g>
+    );
+  };
+
+  /** An upright display panel standing in the model (like a museum plaque), with a detailed flat drawing on it.
+   * `draw(W, H)` returns plain SVG drawn in the panel's own flat coordinates: 0..W across, 0..H down, where W and H
+   * are the panel's size in units times 100. Use it for cut-aways and cross-sections (an eye, an ear's balance
+   * canals, the layers of skin) that need fine detail. The panel turns to face the camera. */
+  const panel = (o: { x: number; y: number; z?: number; w: number; h: number; along?: "x" | "y"; color?: string; key?: string; opacity?: number;
+    draw: (W: number, H: number) => React.ReactNode }) => {
+    const z0 = o.z ?? 0;
+    // Stand the panel along whichever axis shows its face widest from this camera, so it is never seen edge-on.
+    const wideX = Math.abs(p(o.x + o.w, o.y, z0)[0] - p(o.x, o.y, z0)[0]);
+    const wideY = Math.abs(p(o.x, o.y + o.w, z0)[0] - p(o.x, o.y, z0)[0]);
+    const alongX = o.along ? (o.along === "x" ? wideX >= wideY * 0.6 : wideY < wideX * 0.6) : wideX >= wideY;
+    let start: P3 = [o.x, o.y, z0 + o.h];
+    let end: P3 = alongX ? [o.x + o.w, o.y, z0 + o.h] : [o.x, o.y + o.w, z0 + o.h];
+    const sA = p(...start);
+    const sB = p(...end);
+    if (sB[0] < sA[0]) [start, end] = [end, start]; // always read left to right
+    const O = p(...start);
+    const U = p(...end);
+    const V = p(start[0], start[1], start[2] - 1);
+    const W = o.w * 100;
+    const H = o.h * 100;
+    const a = (U[0] - O[0]) / W;
+    const b = (U[1] - O[1]) / W;
+    const c = (V[0] - O[0]) / 100;
+    const d = (V[1] - O[1]) / 100;
+    const frame = o.color ?? "#20262E";
+    const base: P2[] = alongX ? [[o.x, o.y - 0.08], [o.x + o.w, o.y - 0.08], [o.x + o.w, o.y + 0.08], [o.x, o.y + 0.08]]
+      : [[o.x - 0.08, o.y], [o.x + 0.08, o.y], [o.x + 0.08, o.y + o.w], [o.x - 0.08, o.y + o.w]];
+    return (
+      <g key={o.key} opacity={o.opacity ?? 1}>
+        {prism({ base, z: z0, h: o.h, color: frame, shadow: true })}
+        <g transform={`matrix(${a} ${b} ${c} ${d} ${O[0]} ${O[1]})`}>
+          <rect x={6} y={6} width={W - 12} height={H - 12} rx={10} fill="#0E1116" />
+          {o.draw(W, H)}
+        </g>
+      </g>
+    );
+  };
+
+  /** A person on the model, drawn properly (never build people from rounded parts): standing at (x, y, z), h units
+   * tall. Light up organs with `lit` ({ eyes: 1, innerEar: 0.5, ... }), send nerve signals to the brain with
+   * `signals` ([{ from: "skin", t: (frame % 50) / 50 }]), show the nervous system with `nerves`. Organs: brain,
+   * eyes, ears, innerEar, nose, mouth, skin, muscles, heart, gut, hands. Use `organAt` to pin a label on one. */
+  const human = (o: { x: number; y: number; z?: number; h: number; lit?: Partial<Record<Organ, number>>; signals?: { from: Organ; t: number }[];
+    nerves?: number; frame: number; accent?: string; key?: string; opacity?: number }) => {
+    const [sx, sy] = p(o.x, o.y, o.z ?? 0);
+    return <Human key={o.key} sx={sx} sy={sy} px={o.h * cam.zoom} lit={o.lit} signals={o.signals} nerves={o.nerves} frame={o.frame} accent={o.accent} opacity={o.opacity} />;
+  };
+  /** The screen point of an organ on a figure placed with `human`: pass the same x, y, z, h. */
+  const organAt = (o: { x: number; y: number; z?: number; h: number }, organ: Organ) => {
+    const [sx, sy] = p(o.x, o.y, o.z ?? 0);
+    return humanAt({ sx, sy, px: o.h * cam.zoom }, organ);
+  };
+
+  /** The same label, pinned to a screen point (for example an organ from `organAt`). */
+  const labelAt = (o: { sx: number; sy: number; text: string; sub?: string; side?: "left" | "right"; accent?: string; opacity?: number; key?: string }) => {
+    const { sx, sy } = o;
+    const right = (o.side ?? "right") === "right";
+    const w = Math.max(o.text.length * 21, (o.sub ?? "").length * 15) + 40;
+    const lx = right ? sx + 46 : sx - 46 - w;
+    const ly = sy - 74;
+    const accent = o.accent ?? "#FFC145";
+    return (
+      <g key={o.key} opacity={o.opacity ?? 1}>
+        <circle cx={sx} cy={sy} r={14} fill={accent} opacity={0.25} />
+        <circle cx={sx} cy={sy} r={7} fill={accent} />
+        <path d={`M${sx},${sy} L${right ? lx : lx + w},${ly + 26}`} stroke={accent} strokeWidth={2.5} />
+        <rect x={lx} y={ly} width={w} height={o.sub ? 78 : 52} rx={14} fill="rgba(12,13,10,0.92)" stroke={accent} strokeWidth={2} />
+        <text x={lx + 20} y={ly + 36} fill="#F3EEE3" fontFamily="Space Grotesk, Inter, sans-serif" fontWeight={700} fontSize={32}>{o.text}</text>
+        {o.sub ? <text x={lx + 20} y={ly + 66} fill={accent} fontFamily="JetBrains Mono, monospace" fontSize={22} letterSpacing={1}>{o.sub.toUpperCase()}</text> : null}
+      </g>
+    );
+  };
   /** Draw a list back to front: give each item its anchor point. */
   const sort = (items: { x: number; y: number; z?: number; el: React.ReactNode }[]) =>
     items.map((it) => ({ d: depth(it.x, it.y, it.z ?? 0), el: it.el })).sort((a, b) => a.d - b.d).map((it, i) => <React.Fragment key={i}>{it.el}</React.Fragment>);
 
-  return { p, depth, ground, prism, box, house, tower, city, figure, hill, lamp, fence, scatter, slab, cylinder, ball, tree, water, path, glow, label, sort, zoom: cam.zoom };
+  return { p, depth, ground, prism, box, house, tower, city, figure, hill, lamp, fence, scatter, ellipsoid, tube, panel, human, organAt, labelAt, slab, cylinder, ball, tree, water, path, glow, label, sort, zoom: cam.zoom };
 };
 
 /** The SVG every set draws into: full frame, with a soft table-top vignette under the scene. The model fades out

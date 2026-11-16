@@ -56,22 +56,31 @@ Notes on the beats:
 - The last beat is the ending: fly back to the first beat's camera, so the reel loops.
 
 DESIGN IT
-1. Choose the set: one real, physical place or object where this topic's story can be shown happening, built as
-   a detailed miniature (for seasons: a tabletop orrery with a lamp-Sun and a tilted Earth on its arm, a little
-   town on each hemisphere; for the senses: a town that IS the body, with the brain as the town hall and each sense
-   a recognisable building - an observatory for sight, a concert hall for hearing, a bakery for smell, a cafe for
-   taste - wired to it; for lightning: a prairie town under a storm cloud, with a farmhouse far away). Concepts
-   become real things people know at a glance. Never abstract pads, plain cubes, floating icons or game pieces.
-2. One hero centrepiece, big and detailed, in the middle of the model (the town hall, the dam, the orrery), with
-   the rest arranged around it with intent: districts, roads, water, hills, trees, people.
+1. The set IS the story's actual subject, built as a detailed miniature: what the narration talks about, so a
+   viewer connects it instantly. Never a metaphor or a stand-in (a town standing for the body confuses people).
+   - the senses or anything about the body: iso.human, the kit's finished anatomical figure, standing on a stand
+     in a lab or museum room. Light up the organ each beat is about (lit), send a nerve signal from it to the
+     brain (signals), and show a close cut-away of that organ on an iso.panel beside the figure (an eye's lens,
+     the ear's balance canals, layers of skin with sensors). Pin labels on organs with iso.labelAt(iso.organAt(...)).
+     Never build a person from rounded parts or boxes.
+   - seasons: a tabletop model of the Sun and a tilted Earth on its orbit, with the sunlit half and the seasons.
+   - lightning and thunder: a storm cloud over a landscape, the bolt, the town and a house far away.
+   - Jupiter: Jupiter itself, cut open, with a probe falling through its cloud bands.
+   Use real places, organs, planets and machines; a metaphor only if the subject itself can never be shown (time).
+   No towns, streets or city blocks unless the story is about a place. Never abstract pads, plain cubes, floating
+   icons or game pieces. (The example below is a river valley only because that story is about a place.)
+2. One hero centrepiece, big and detailed, in the middle of the model (the anatomical figure, the dam, the Earth),
+   with everything else arranged around it with intent.
 3. Plan every beat: what changes in the model and where the camera goes. Something new must happen on every beat
    that isn't [SHOT]: things get built or switched on, fill, glow, move along a path, change colour, fall down.
-4. Density: the wide shot shows at least 120 objects (use iso.city for neighbourhoods, iso.scatter for trees and
-   people, iso.tower for big buildings with lit windows, iso.hill, iso.lamp, iso.fence, iso.figure). A close-up
-   must still be full of detail.
-5. Fill the tall frame: build the model about twice as long as it is wide (say 12 x 26 units) and turn it with a
-   yaw of 40 to 50 degrees (or -40 to -50) so its long side runs up the screen. A square board looks small and
-   leaves half the frame empty. The wide shot should fill most of the scene area.
+4. Density: the wide shot is full of real detail (at least 60 objects): for places use iso.city, iso.tower,
+   iso.scatter, iso.hill, iso.lamp, iso.figure; for bodies use iso.human with lit organs and signals,
+   iso.panel cut-aways with fine drawings, and a believable room around it (benches, lamps, display stands,
+   instruments); for organs, planets and machines use iso.ellipsoid parts, iso.tube with pulses, glows.
+   A close-up must still be full of detail.
+5. Fill the tall frame: the first and last beats frame the hero centrepiece so it fills the scene area: declare
+   `const HERO: Bounds` around the centrepiece alone and use `fitCam(HERO, yaw)` (not the whole board). Other
+   beats move closer to the detail they are about. Never show a small model in a big empty frame.
 6. Look: a dark slate or deep green board, warm cream and terracotta buildings, lit windows, one accent colour for
    the action (glows, paths, highlights), soft drop shadows. Rich, calm, premium, like an architectural model.
 
@@ -91,6 +100,7 @@ FILE CONTRACT
     import {{ interpolate, random }} from "remotion";
     import type {{ WorldProps }} from "../worlds";
     import {{ beatCam, type Bounds, type Cam, ease, fitCam, grow, makeIso, mix, shade, since, Stage, until }} from "./kit";
+  (the figure and its organs come through `iso`: iso.human, iso.organAt, iso.labelAt)
 - Export: `export const Set: React.FC<WorldProps> = ({{ beats, index, into, frame }}) => {{ ... }}`
 - `CAMS` has exactly {n} cameras, one per beat; the last one equals the first.
 - Draw everything inside <Stage>; it fades out anything above y 410 or below y 1350 (headline above, captions below).
@@ -113,6 +123,8 @@ Each is the last frame of one beat. The middle of each frame is a 3D set built f
 Judge the set the way a viewer would. Fail it only for real problems:
 - you can't tell what the model is meant to be, or it looks like random boxes
 - the set doesn't show what its beat says (judge beats without [SHOT]; [SHOT] beats have a card on top)
+- it doesn't show the story's actual subject (a stand-in or metaphor, like a town for the body), so a viewer
+  wouldn't connect the picture with what is being said
 - it looks sparse, abstract or cheap: plain cubes, flat pads, floating icons or game pieces instead of a detailed
   miniature of real things (buildings, people, water, trees), or big empty areas of plain board
 - the wide shot leaves most of the scene area empty (a small model in the middle of a big dark frame)
@@ -204,8 +216,11 @@ def cleanup() -> None:
     _write_registry(None)
 
 
+SET_TIMEOUT = 900
+
+
 def _write(topic: str, answer: str, analogy: str, scenes: list[dict[str, Any]], fix: str = "") -> str:
-    return write_code(SET_PROMPT.format(
+    return write_code(timeout=SET_TIMEOUT, model=config.SET_MODEL, prompt=SET_PROMPT.format(
         topic=topic, answer=answer or "(see the beats)", analogy=analogy or "(none)", beats=_beats(scenes), n=len(scenes),
         kit=(SETS_DIR / "kit.tsx").read_text(encoding="utf-8"), example=(SETS_DIR / "Example.tsx").read_text(encoding="utf-8"),
         fix=fix,
@@ -234,7 +249,7 @@ def design(
         def rewrite(problem: str) -> str:
             nonlocal fixes
             fixes += 1
-            return write_code(SET_PROMPT.format(
+            return write_code(timeout=SET_TIMEOUT, model=config.SET_MODEL, prompt=SET_PROMPT.format(
                 topic=topic, answer=answer or "(see the beats)", analogy=analogy or "(none)", beats=_beats(scenes), n=len(scenes),
                 kit=(SETS_DIR / "kit.tsx").read_text(encoding="utf-8"), example=(SETS_DIR / "Example.tsx").read_text(encoding="utf-8"),
                 fix=f"\nTHE PREVIOUS VERSION FAILED. Fix this, keep everything that worked:\n{problem}\n\nTHE PREVIOUS VERSION:\n```tsx\n{code}\n```"))

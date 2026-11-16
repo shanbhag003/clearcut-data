@@ -18,7 +18,7 @@ class LLMUnavailable(RuntimeError):
 
 
 def _claude(prompt: str, read_dir: str | None = None, timeout: int = 180,
-            suffix: str = "\n\nReply with the JSON only.") -> str:
+            suffix: str = "\n\nReply with the JSON only.", model: str | None = None) -> str:
     """Claude Code in print mode. Locally it uses your logged-in subscription; in CI it
     uses CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`). No tools, one answer,
     except that `read_dir` lets it open images there (the visual review)."""
@@ -28,7 +28,7 @@ def _claude(prompt: str, read_dir: str | None = None, timeout: int = 180,
     tools = ["--tools", "Read", "--allowedTools", "Read"] if read_dir else ["--tools", ""]
     proc = subprocess.run(
         [exe, "-p", "--output-format", "json", *tools, "--no-session-persistence",
-         "--model", config.CLAUDE_MODEL],
+         "--model", model or config.CLAUDE_MODEL],
         cwd=read_dir,
         input=prompt + suffix,
         capture_output=True,
@@ -110,10 +110,10 @@ def complete_json(prompt: str) -> dict | list:
     raise LLMUnavailable("; ".join(errors))
 
 
-def write_code(prompt: str) -> str:
+def write_code(prompt: str, timeout: int = 420, model: str | None = None) -> str:
     """Claude only (the fallbacks don't write reliable TypeScript): returns the first ```tsx block."""
     if not shutil.which("claude"):
         raise LLMUnavailable("Claude Code CLI not installed")
-    text = _claude(prompt, timeout=420, suffix="\n\nReply with the code in one ```tsx block and nothing else.")
+    text = _claude(prompt, timeout=timeout, suffix="\n\nReply with the code in one ```tsx block and nothing else.", model=model)
     m = re.search(r"```(?:tsx|typescript|ts)?\s*\n(.*?)```", text, re.S)
     return (m.group(1) if m else text).strip()
