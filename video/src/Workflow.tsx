@@ -6,22 +6,22 @@ import { Background, Mono } from "./components/common";
 import { ShotIcon } from "./story/Shots";
 import { colors, fonts, themeStyle } from "./theme";
 
-type Step = { icon: string; title: string; say: string; badge?: string };
+type Step = { icon: string; title: string; say: string; badge?: string; tech: string[] };
 const STEPS: Step[] = [
-  { icon: "question", title: "Pick a myth", say: "A helper robot picks something lots of people believe.", badge: "7:00 AM" },
-  { icon: "search", title: "Read trusted websites", say: "It reads NASA, NOAA and science pages to find the truth." },
-  { icon: "check", title: "Check every fact", say: "Each fact must be found word for word. No proof? It's thrown out." },
-  { icon: "brain", title: "Say it simply", say: "Short words, one idea at a time. A checker asks: could a child follow?" },
-  { icon: "earth", title: "Build the picture world", say: "A real NASA Earth, a 3D model, or the human body, made for this story." },
-  { icon: "sound", title: "Add a voice", say: "A computer voice reads the words, and captions light up as it speaks." },
-  { icon: "eye", title: "Make the video and look at it", say: "A robot watches every frame. Something wrong? It fixes it and looks again." },
-  { icon: "person", title: "You check it", say: "It arrives on Telegram. You say yes, ask for changes, or drop it." },
-  { icon: "rocket", title: "Post it", say: "It goes to Instagram and YouTube for everyone to see.", badge: "1:00 PM" },
+  { icon: "question", title: "Pick a myth", say: "A helper robot picks something lots of people believe.", badge: "7:00 AM", tech: ["Cloudflare Worker · alarm clock", "GitHub Actions", "Claude"] },
+  { icon: "search", title: "Read trusted websites", say: "It reads NASA, NOAA and science pages to find the truth.", tech: ["Claude · web search"] },
+  { icon: "check", title: "Check every fact", say: "Each fact must be found word for word. No proof? It's thrown out.", tech: ["Python fact checker", "Source pages"] },
+  { icon: "brain", title: "Say it simply", say: "Short words, one idea at a time. A checker asks: could a child follow?", tech: ["Claude · writer", "Claude · checker"] },
+  { icon: "earth", title: "Build the picture world", say: "A real NASA Earth, a 3D model, or the human body, made for this story.", tech: ["Claude Opus · builds the set", "NASA images", "Remotion"] },
+  { icon: "sound", title: "Add a voice", say: "A computer voice reads the words, and captions light up as it speaks.", tech: ["Kokoro · free AI voice"] },
+  { icon: "eye", title: "Make the video and look at it", say: "A robot watches every frame. Something wrong? It fixes it and looks again.", tech: ["Remotion · renders", "GitHub Actions", "Claude · looks"] },
+  { icon: "person", title: "You check it", say: "It arrives on Telegram. You say yes, ask for changes, or drop it.", tech: ["Telegram bot", "Cloudflare Worker", "Cloudflare R2 · storage"] },
+  { icon: "rocket", title: "Post it", say: "It goes to Instagram and YouTube for everyone to see.", badge: "1:00 PM", tech: ["Instagram API", "YouTube API"] },
 ];
 
 export const Workflow: React.FC = () => {
   const top = 330;
-  const row = 156;
+  const row = 238;
   const x = 150; // the path's line
   return (
     <AbsoluteFill style={themeStyle("lime")}>
@@ -38,7 +38,7 @@ export const Workflow: React.FC = () => {
       </div>
 
       {/* the path the reel travels, from step to step */}
-      <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+      <svg width={1080} height={2800} style={{ position: "absolute", left: 0, top: 0 }}>
         <line x1={x} y1={top + 56} x2={x} y2={top + row * (STEPS.length - 1) + 56} stroke={colors.brand} strokeWidth={6} strokeDasharray="4 14" strokeLinecap="round" />
         {/* the "fix and look again" loop beside steps 3 to 7 */}
         <path d={`M1000,${top + row * 6 + 60} C1036,${top + row * 6 + 60} 1036,${top + row * 2 + 60} 1000,${top + row * 2 + 60}`} fill="none"
@@ -66,6 +66,12 @@ export const Workflow: React.FC = () => {
                     padding: "4px 10px" }}>{s.badge}</div> : null}
                 </div>
                 <div style={{ fontFamily: fonts.display, fontSize: 27, lineHeight: 1.22, color: colors.muted, marginTop: 6 }}>{s.say}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                  {s.tech.map((t) => (
+                    <div key={t} style={{ fontFamily: fonts.mono, fontSize: 20, color: colors.brand, border: `1.5px solid rgba(200,245,60,0.45)`,
+                      background: "rgba(200,245,60,0.06)", borderRadius: 8, padding: "3px 10px" }}>{t}</div>
+                  ))}
+                </div>
               </div>
             </div>
           </React.Fragment>
@@ -75,10 +81,10 @@ export const Workflow: React.FC = () => {
       <div style={{ position: "absolute", right: 2, top: top + row * 3 + 20, transform: "rotate(90deg)", transformOrigin: "right top",
         fontFamily: fonts.mono, fontSize: 22, letterSpacing: 2, color: colors.unsure, whiteSpace: "nowrap" }}>WRONG? FIX IT · CHECK AGAIN</div>
 
-      <div style={{ position: "absolute", left: 70, right: 70, bottom: 80, display: "flex", alignItems: "center", gap: 18 }}>
+      <div style={{ position: "absolute", left: 70, right: 70, bottom: 60, display: "flex", alignItems: "center", gap: 18 }}>
         <ShotIcon name="calendar" size={54} color={colors.brand} />
         <div style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 1.25, color: colors.ink }}>
-          It all happens <span style={{ color: colors.accent, fontWeight: 700 }}>by itself, every day</span>. Nothing is posted until you say yes.
+          It all happens <span style={{ color: colors.accent, fontWeight: 700 }}>by itself, every day</span>, on free tiers of GitHub and Cloudflare, with Claude on your subscription. Nothing is posted until you say yes.
         </div>
       </div>
     </AbsoluteFill>

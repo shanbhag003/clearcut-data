@@ -35,6 +35,6 @@ export const Root: React.FC = () => (
     <Still id="Audit-architecture" component={ArchitectureDiagram} width={1800} height={1300} />
     <Still id="Audit-userflow" component={UserFlowDiagram} width={1300} height={1700} />
     <Still id="Profile-preview" component={ProfilePreview} width={1200} height={800} />
-    <Still id="Workflow" component={Workflow} width={1080} height={1920} />
+    <Still id="Workflow" component={Workflow} width={1080} height={2720} />
   </>
 );
