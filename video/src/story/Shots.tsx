@@ -23,7 +23,7 @@ const useIn = (delay = 0, damping = 14) => {
 };
 
 // Line icons: what the shots need beyond the older set in scenes/rich.
-const ShotIcon: React.FC<{ name: string; size?: number; color?: string }> = ({ name, size = 96, color = colors.accent }) => {
+export const ShotIcon: React.FC<{ name: string; size?: number; color?: string }> = ({ name, size = 96, color = colors.accent }) => {
   const s = { width: size, height: size };
   const line = { fill: "none", stroke: color, strokeWidth: 4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const icons: Record<string, React.ReactNode> = {

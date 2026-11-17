@@ -4,6 +4,7 @@ import { ArchitectureDiagram, UserFlowDiagram } from "./AuditDiagrams";
 import { Cover } from "./Cover";
 import { calculateMythTestMetadata, MythTest } from "./MythTest";
 import { ProfileImage, ProfilePreview } from "./ProfileImage";
+import { Workflow } from "./Workflow";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 import type { Storyboard } from "./types";
 import sample from "./sample-storyboard.json";
@@ -34,5 +35,6 @@ export const Root: React.FC = () => (
     <Still id="Audit-architecture" component={ArchitectureDiagram} width={1800} height={1300} />
     <Still id="Audit-userflow" component={UserFlowDiagram} width={1300} height={1700} />
     <Still id="Profile-preview" component={ProfilePreview} width={1200} height={800} />
+    <Still id="Workflow" component={Workflow} width={1080} height={1920} />
   </>
 );
