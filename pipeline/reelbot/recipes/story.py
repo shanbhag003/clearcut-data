@@ -401,8 +401,10 @@ def story(params: dict[str, Any]) -> RecipeResult:
 
     topic = params["claim"]
     allowed = params.get("allowed_domains")
+    # Only these sites count for this topic: say so up front, or every beat quoted elsewhere is thrown away.
+    sites = (" Quote ONLY pages on these sites (and their subdomains): " + ", ".join(allowed) + ". Any other site is rejected.") if allowed else ""
     if not params.get("research"):
-        params["research"] = _research(topic, params.get("brief", ""), _prompt())  # saved with the topic
+        params["research"] = _research(topic, (params.get("brief", "") + sites).strip(), _prompt())  # saved with the topic
     r = params["research"]
     facts, checks, calcs, values, beats, beat_checks = _check(r, allowed)
     failed = [c for c in checks + beat_checks if not c["ok"]]
@@ -415,7 +417,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
             fix += f" Only {len(beats)} beats held up, which leaves holes in the story: write 13-16 beats, each on a page you can quote exactly."
         if gaps:
             fix += " A child couldn't follow the story. Fix these: " + "; ".join(gaps)
-        retry = _research(topic, (params.get("brief", "") + " " + fix).strip(), _prompt())
+        retry = _research(topic, (params.get("brief", "") + sites + " " + fix).strip(), _prompt())
         params["research_retried"] = True
         again = _check(retry, allowed)
         again_gaps = _clarity(topic, again[4])
