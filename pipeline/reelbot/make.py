@@ -155,6 +155,7 @@ def produce(
             scenes = _carry_wording(scenes, director.library_scenes(previous["storyboard"]["scenes"]))
         package = Package(**previous["package"])
     owner_feedback = list(feedback or [])
+    owner_feedback += [f"Make this clear for a child, using only the facts you have: {g}" for g in (result.raw or {}).get("clarity_gaps", [])]
     log: list[str] = []
 
     # Writer <-> reviewer until the reviewer passes it (or we run out of rounds).

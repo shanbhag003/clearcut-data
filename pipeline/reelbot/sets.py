@@ -66,7 +66,11 @@ DESIGN IT
    - seasons: a tabletop model of the Sun and a tilted Earth on its orbit, with the sunlit half and the seasons.
    - lightning and thunder: a storm cloud over a landscape, the bolt, the town and a house far away.
    - Jupiter: Jupiter itself, cut open, with a probe falling through its cloud bands.
-   - space and Earth: iso.planet gives the Sun, Earth, the Moon and the planets with their real looks; never
+   - the Earth itself (its spin, storms, oceans, day and night): EarthBackdrop, the realistic planet from NASA's
+     satellite map, on the beats that happen at the scale of the planet (give those beats a view; storms spin the
+     right way by themselves; axis shows which way Earth turns; deflect shows winds bending). Use your own detailed
+     model for the human-scale beats (a sink, a house, a field) and fade it out while the Earth is shown.
+   - space: iso.planet gives the Sun, the Moon and the planets with their real looks; never
      build a planet from rounded shapes. Put them over a dark table or in orbit rings, with the action around them.
    - everyday things (water draining, a cup, a sink, a kitchen): the real objects, built in detail, at the scale
      where the story happens, next to the big picture if the story compares the two.
@@ -103,7 +107,7 @@ FILE CONTRACT
     import React from "react";
     import {{ interpolate, random }} from "remotion";
     import type {{ WorldProps }} from "../worlds";
-    import {{ beatCam, type Bounds, type Cam, ease, fitCam, grow, makeIso, mix, shade, since, Stage, until }} from "./kit";
+    import {{ beatCam, type Bounds, type Cam, EarthBackdrop, ease, fitCam, grow, makeIso, mix, shade, since, Stage, until }} from "./kit";
   (the figure and its organs come through `iso`: iso.human, iso.organAt, iso.labelAt)
 - Export: `export const Set: React.FC<WorldProps> = ({{ beats, index, into, frame }}) => {{ ... }}`
 - `CAMS` has exactly {n} cameras, one per beat; the last one equals the first.

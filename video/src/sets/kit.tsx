@@ -8,6 +8,7 @@ import React from "react";
 import { interpolate, random } from "remotion";
 import { Human, humanAt, type Organ } from "./human";
 import { PlanetFace } from "../worlds/planets";
+import { RealEarth } from "../worlds/RealEarth";
 
 export type Cam = { x: number; y: number; z?: number; zoom: number; yaw?: number; cx?: number; cy?: number };
 type P3 = [number, number, number];
@@ -566,3 +567,24 @@ export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     <g mask="url(#stageMask)">{children}</g>
   </svg>
 );
+
+/** The realistic Earth (NASA's satellite map, clouds, storms, city lights) behind a set, for the beats that happen at
+ * the scale of the planet. `views` has one entry per beat: a RealEarth view ({ lon, lat, zoom, storms, axis,
+ * equator, deflect, night, spin, pins }) to show the planet on that beat, or null to hide it there. It fades in and
+ * out between beats. Put it before <Stage>, and fade your own model out on the beats where the Earth is shown:
+ *   <><EarthBackdrop views={VIEWS} index={index} into={into} frame={frame} /><Stage>...</Stage></> */
+export const EarthBackdrop: React.FC<{ views: (Record<string, any> | null)[]; index: number; into: number; frame: number }> = ({ views, index, into, frame }) => {
+  const on = (i: number) => (views[i] ? 1 : 0);
+  const t = index === 0 ? 1 : easeOut(interpolate(into, [0, 20], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
+  const opacity = on(Math.max(0, index - 1)) + (on(index) - on(Math.max(0, index - 1))) * t;
+  if (opacity < 0.01) return null;
+  const fill = views.find(Boolean) ?? {};
+  // Hidden beats keep the nearest shown view, so the camera doesn't jump when the planet comes back.
+  const world = views.map((v, i) => v ?? views.slice(0, i).reverse().find(Boolean) ?? fill);
+  const beats = world.map((w) => ({ type: "beat", chapter: "", tag: "", headline: "", narration: "", world: w })) as any;
+  return (
+    <div style={{ position: "absolute", inset: 0, opacity }}>
+      <RealEarth beats={beats} index={index} into={into} frame={frame} data={{}} />
+    </div>
+  );
+};

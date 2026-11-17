@@ -2,7 +2,7 @@
 // Each one builds itself in (bars grow, dots pop, lines draw) and keeps moving gently until the beat ends.
 // Every number shown arrives already checked and formatted ("text") from the story recipe.
 import React from "react";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { colors, fonts } from "../theme";
 import { Icon } from "../scenes/rich";
 import { INSIDES, PlanetFace, PLANETS } from "../worlds/planets";
@@ -397,6 +397,38 @@ const Layers: React.FC<{ shot: Extract<Shot, { kind: "layers" }> }> = ({ shot })
   );
 };
 
+// Real photographs, like a documentary's b-roll: they fill the middle of the screen and drift slowly. A storm photo
+// turns gently around its eye, the way that storm really spins. Library: video/public/photos (all public domain).
+export const PHOTOS: Record<string, { file: string; caption: string; credit: string; eye: [number, number]; spin: number }> = {
+  "hurricane-north": { file: "photos/hurricane-isabel-north.jpg", caption: "Hurricane Isabel, north of the equator", credit: "NASA · seen from the space station", eye: [0.54, 0.5], spin: -1 },
+  "cyclone-south": { file: "photos/cyclone-catarina-south.jpg", caption: "Cyclone Catarina, south of the equator", credit: "NASA · seen from the space station", eye: [0.48, 0.32], spin: 1 },
+};
+
+const Photo: React.FC<{ shot: Extract<Shot, { kind: "photo" }> }> = ({ shot }) => {
+  const frame = useCurrentFrame();
+  const p = PHOTOS[shot.photo];
+  if (!p) return null;
+  const s = spring({ frame, fps: 30, config: { damping: 16 } });
+  const turn = p.spin * frame * 0.06; // degrees: slow, but you can see which way it goes
+  const zoom = 1.18 + frame * 0.0012;
+  const h = 760;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: TOP - 40, height: h, overflow: "hidden", opacity: Math.min(1, s * 1.4),
+      WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 8%, black 88%, transparent 100%)", maskImage: "linear-gradient(180deg, transparent 0%, black 8%, black 88%, transparent 100%)" }}>
+      <div style={{ position: "absolute", left: 540 - p.eye[0] * 1700, top: h / 2 - p.eye[1] * 1125, width: 1700, height: 1125,
+        transform: `rotate(${turn}deg) scale(${zoom})`, transformOrigin: `${p.eye[0] * 100}% ${p.eye[1] * 100}%` }}>
+        <Img src={staticFile(p.file)} style={{ width: 1700, height: 1125 }} />
+      </div>
+      <div style={{ position: "absolute", left: 40, right: 40, bottom: 40, display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ alignSelf: "flex-start", background: "rgba(10,12,16,0.82)", borderRadius: 12, padding: "10px 18px", fontFamily: fonts.display, fontWeight: 700,
+          fontSize: 36, color: colors.ink }}>{shot.caption || p.caption}</div>
+        <div style={{ alignSelf: "flex-start", fontFamily: fonts.mono, fontSize: 22, letterSpacing: 2, color: colors.ink, opacity: 0.75, textShadow: "0 2px 6px #000" }}>
+          {p.credit.toUpperCase()}</div>
+      </div>
+    </div>
+  );
+};
+
 // Earth's tilt and the Sun's light: why one half has summer while the other has winter.
 const Tilt: React.FC<{ shot: Extract<Shot, { kind: "tilt" }> }> = ({ shot }) => {
   const frame = useCurrentFrame();
@@ -476,6 +508,7 @@ export const ShotView: React.FC<{ shot?: Shot; frames: number }> = ({ shot, fram
       case "steps": return <Steps shot={shot} />;
       case "layers": return <Layers shot={shot} />;
       case "tilt": return <Tilt shot={shot} />;
+      case "photo": return <Photo shot={shot} />;
       default: return null;
     }
   })();

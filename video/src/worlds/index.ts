@@ -4,6 +4,7 @@ import type { BeatScene } from "../types";
 import { Cosmos } from "./Cosmos";
 import { EarthGlobe } from "./EarthGlobe";
 import { HumanBody } from "./HumanBody";
+import { RealEarth } from "./RealEarth";
 
 export type WorldProps = {
   beats: BeatScene[];
@@ -16,4 +17,4 @@ export type WorldProps = {
   data: Record<string, any>;
 };
 
-export const WORLDS: Record<string, React.FC<WorldProps>> = { EarthGlobe, Cosmos, HumanBody };
+export const WORLDS: Record<string, React.FC<WorldProps>> = { EarthGlobe, Cosmos, HumanBody, RealEarth };

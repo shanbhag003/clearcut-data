@@ -116,7 +116,8 @@ export type Shot =
   | { kind: "timeline"; points: { year: string; label: string }[]; now?: number }
   | { kind: "steps"; items: { icon: string; label: string }[] }
   | { kind: "layers"; items: { label: string }[]; name?: string; body?: string }
-  | { kind: "tilt"; light: "north" | "south" | "both" };
+  | { kind: "tilt"; light: "north" | "south" | "both" }
+  | { kind: "photo"; photo: string; caption?: string };
 /** EXPLAINED: one plain-language point, with the site it was checked on. */
 export type PointScene = SceneBase & { type: "point"; kicker: string; headline: string; body: string; icon: string; source: string };
 /** AI director: a component written for this reel (video/src/custom/), drawing `fallback`'s data.

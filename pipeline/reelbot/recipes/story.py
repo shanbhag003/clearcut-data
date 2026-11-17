@@ -25,9 +25,17 @@ Use web search. Prefer primary sources (NOAA, NASA, WMO, IPCC, peer-reviewed pap
 The first beat must state the myth outright, in words anyone gets: its chapter is "THE MYTH", its headline starts "The
 myth:" and so does its narration. Viewers must know from the first second what is being tested. The last factual beat answers it, with a stamp: MYTH, TRUE or ONLY PARTLY.
 
-The reel is 12-16 short beats, each 2-4 seconds when spoken. A beat changes the headline every time, so write like a
-great documentary trailer: short, concrete, one idea per beat, each making you want the next. Group beats into 4-6
-chapters. Lead with the surprise. Be accurate above all: if the honest answer is "partly", say so.
+The reel is 12-16 short beats, each 2-4 seconds when spoken, told in this order:
+1. THE MYTH (1 beat): what people believe.
+2. WHAT'S TRUE (3-5 beats): the real science, one small step per beat, each step shown on screen before the next one
+   uses it. Explain every cause in everyday words with something you can picture. Never use a word or idea you haven't
+   explained yet: if you will say "the push", first show what pushes and why.
+3. WHY THE MYTH FAILS (2-4 beats): where the myth goes wrong, using only what you've already explained.
+4. WHAT REALLY HAPPENS (1-3 beats): what actually decides it, the answer a viewer can repeat to a friend.
+5. THE VERDICT (1 beat): with its stamp.
+Every beat follows from the one before. A 10-year-old who watched once must be able to retell it in three sentences.
+A beat changes the headline every time: short, concrete, one idea per beat. Be accurate above all: if the honest
+answer is "partly", say so.
 
 Rules:
 - Explain it like you're talking to a 5-year-old: short everyday words, one simple picture running through the whole reel ("the ocean has a fever"), no jargon. Stay accurate: simple words, never wrong ones.
@@ -48,7 +56,14 @@ Pick the one world the whole reel happens in, and direct it: "world" on each bea
 every beat, so the camera is always going somewhere. Show what the narration is talking about.
 A callout names something on screen. Use at most 4 in a reel, never on a beat with a stat or stamp, and never repeat the
 headline in it.
-- "EarthGlobe" (Earth, climate, oceans, places). Fields: lon, lat, zoom (0.95 whole planet to 1.8 close), heat 0-1 and
+- "RealEarth" (the first choice for anything about Earth, weather, storms, oceans, day and night, Earth's spin): the
+  real planet from NASA's satellite map, like a documentary. Fields: lon, lat (what faces the camera), zoom (1 whole
+  planet, up to 4 close), clouds 0-1, night 0-1 (city lights on the dark side), spin 0-1 (the planet visibly turning),
+  axis 0-1 (an arrow across the planet showing which way Earth turns), equator 0-1 (the equator, North and South),
+  deflect 0-1 (two winds curving the way Earth's spin bends them), storms [{{"lat": 20, "lon": -60, "size": 11}}]
+  (spiral storms, each spinning the right way for its half of the world), pins [{{"lat", "lon", "label", "sub"}}],
+  callout {{"label": "...", "sub": "2-4 words"}}.
+- "EarthGlobe" (a stylised globe, only for climate stories that need its heat masses or spikes). Fields: lon, lat, zoom (0.95 whole planet to 1.8 close), heat 0-1 and
   warm 0-1 (a heat mass on the equator, 0 = west Pacific, 1 = South America), cool 0-1 (cold tongue in the east
   Pacific), winds 0-1, spikes (how many of "pillars" stand), pins (ids from "pins"), highlight (a country's English name).
 - "Cosmos" (space, gravity, time, light, physics). Fields: focus (sun | mercury | venus | earth | moon | mars | jupiter |
@@ -79,6 +94,8 @@ like any other beat, so give a compare or count the same "url" and "quote" as th
   ...2-5 going inwards], "name": "Jupiter"}}: the real planet, cut open to show its insides (gas giants show gas
   thickening into liquid, with a fuzzy core). Only for something that really has layers inside it; never for steps.
 - {{"kind": "tilt", "light": "north" | "south" | "both"}}: Earth's tilt and the Sun's light (seasons, day length).
+- {{"kind": "photo", "photo": "<id>", "caption": "optional, 2-6 words"}}: a real photograph filling the screen, like a
+  documentary. Available: {photos}.
 Icons: lightning, sound, eye, ear, nose, tongue, hand, brain, heart, cell, bacteria, moon, star, sun, rocket, water,
 clock, scale, bulb, atom, fire, leaf, calendar, ruler, diamond, wind, magnet, planet, earth, globe, question, check,
 cross, car, plane, snail, thermometer, rain, snow, person, building, money.
@@ -108,7 +125,25 @@ Return JSON only:
  "hashtags": ["#..."]}}"""
 
 
-WORLDS = ("EarthGlobe", "Cosmos", "HumanBody")  # video/src/worlds
+def _prompt() -> str:
+    """The research prompt with the photo library filled in (the rest is filled in by _research)."""
+    return RESEARCH_PROMPT.replace("{photos}", "; ".join(f"{k} ({v})" for k, v in PHOTOS.items()))
+
+
+WORLDS = ("EarthGlobe", "Cosmos", "HumanBody", "RealEarth")  # video/src/worlds
+MIN_BEATS = 10  # fewer verified beats than this leaves gaps in the story: research again
+CLARITY_PROMPT = """You check a short science video's script for one thing: could a curious 10-year-old follow it, watching
+once? Topic: "{topic}"
+
+THE BEATS (headline / narration), in order:
+{beats}
+
+Fail it for any of these, and say exactly where and what's missing:
+- a word or idea used before it is explained (a "push", "the effect", a scientific term), or never explained
+- a jump: a beat that doesn't follow from the one before
+- it never says what is actually true or what really decides it (only that the myth is wrong)
+- jargon or a long sentence a child wouldn't get
+Return JSON: {{"ok": true|false, "gaps": ["beat N: what's missing and the concrete fix", ...]}}"""
 MAX_CALLOUTS = 4
 MAX_POPS = 2
 SHOT_ICONS = {"lightning", "sound", "eye", "ear", "nose", "tongue", "hand", "brain", "heart", "cell", "bacteria", "moon", "star",
@@ -117,6 +152,11 @@ SHOT_ICONS = {"lightning", "sound", "eye", "ear", "nose", "tongue", "hand", "bra
               "snow", "person", "building", "money", "robot", "search", "link", "spark"}  # video/src/story/Shots.tsx
 MAX_DOTS = 60
 PLANETS = ("sun", "mercury", "venus", "earth", "moon", "mars", "jupiter", "saturn")  # video/src/worlds/planets.tsx
+# Real photographs a shot can show (video/public/photos, all public domain), with what each one is.
+PHOTOS = {
+    "hurricane-north": "Hurricane Isabel from the space station: a northern storm, spinning anticlockwise",
+    "cyclone-south": "Cyclone Catarina from the space station: a southern storm, spinning clockwise",
+}
 
 
 def _nice(v: float) -> str:
@@ -196,6 +236,9 @@ def _shot(raw: Any, values: dict[str, float], allowed_numbers: set[str]) -> dict
             body = str(raw.get("body") or "").lower()
             shot = {"kind": "layers", "items": items, **({"name": _txt(raw.get("name"), 20)} if raw.get("name") else {}),
                     **({"body": body} if body in PLANETS else {})} if len(items) >= 2 else None
+        elif kind == "photo":
+            shot = {"kind": "photo", "photo": raw.get("photo"), **({"caption": _txt(raw.get("caption"), 40)} if raw.get("caption") else {})} \
+                if raw.get("photo") in PHOTOS else None
         elif kind == "tilt":
             shot = {"kind": "tilt", "light": raw.get("light") if raw.get("light") in ("north", "south", "both") else "north"}
         else:
@@ -294,6 +337,22 @@ def _tidy_world(scenes: list[dict[str, Any]]) -> None:
             s["tag"] = ""
 
 
+def _clarity(topic: str, beats: list[dict[str, Any]]) -> list[str]:
+    """What a 10-year-old couldn't follow in these beats ([] if it's clear, or if the check can't run)."""
+    if not beats:
+        return []
+    from ..llm import LLMUnavailable, complete_json
+
+    lines = "\n".join(f"{i}: {str(b.get('headline', '')).replace('*', '')} / {b.get('narration', '')}" for i, b in enumerate(beats))
+    try:
+        out = complete_json(CLARITY_PROMPT.format(topic=topic, beats=lines))
+    except LLMUnavailable:
+        return []
+    if not isinstance(out, dict) or out.get("ok", True):
+        return []
+    return [str(g) for g in out.get("gaps", [])][:6]
+
+
 def _check(r: dict[str, Any], allowed: list[str] | None) -> tuple[dict, list, dict, dict, list, list]:
     """(facts, fact checks, calculations, values, beats that hold up, beat checks)."""
     facts, checks = _verified(r, allowed)
@@ -343,20 +402,27 @@ def story(params: dict[str, Any]) -> RecipeResult:
     topic = params["claim"]
     allowed = params.get("allowed_domains")
     if not params.get("research"):
-        params["research"] = _research(topic, params.get("brief", ""), RESEARCH_PROMPT)  # saved with the topic
+        params["research"] = _research(topic, params.get("brief", ""), _prompt())  # saved with the topic
     r = params["research"]
     facts, checks, calcs, values, beats, beat_checks = _check(r, allowed)
     failed = [c for c in checks + beat_checks if not c["ok"]]
-    if failed and not params.get("research_retried"):
+    gaps = _clarity(topic, beats)
+    if (failed or gaps or len(beats) < MIN_BEATS) and not params.get("research_retried"):
         fix = "These could not be verified (quote not found on that page, not an allowed site, or a number with no source). " \
               "Keep everything else the same, and find each on a different plain-HTML allowed page, copying the quote exactly: " + \
               "; ".join(f"{c['label']} ({c['why']}, {c['url']})" for c in failed)
-        retry = _research(topic, (params.get("brief", "") + " " + fix).strip(), RESEARCH_PROMPT)
+        if len(beats) < MIN_BEATS:
+            fix += f" Only {len(beats)} beats held up, which leaves holes in the story: write 13-16 beats, each on a page you can quote exactly."
+        if gaps:
+            fix += " A child couldn't follow the story. Fix these: " + "; ".join(gaps)
+        retry = _research(topic, (params.get("brief", "") + " " + fix).strip(), _prompt())
         params["research_retried"] = True
         again = _check(retry, allowed)
-        if len(again[4]) >= len(beats):
+        again_gaps = _clarity(topic, again[4])
+        if len(again[4]) >= len(beats) or (len(again[4]) >= MIN_BEATS and len(again_gaps) < len(gaps)):
             params["research"], r = retry, retry
             facts, checks, calcs, values, beats, beat_checks = again
+            gaps = again_gaps
     if len(beats) < 6:
         raise ValueError("Too few beats could be verified on their source pages "
                          f"({'; '.join(c['label'] + ': ' + c['why'] for c in beat_checks if not c['ok'])})")
@@ -436,5 +502,5 @@ def story(params: dict[str, Any]) -> RecipeResult:
         world_data=world_data,
         subject=str(r.get("subject") or "").strip(),
         share=share,
-        raw={"research": r, "values": values, "checks": all_checks},
+        raw={"research": r, "values": values, "checks": all_checks, "clarity_gaps": gaps},
     )
