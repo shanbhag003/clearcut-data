@@ -18,7 +18,7 @@ from . import config, director, sets, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
-from .recipes.story import myth_first, share_last, share_line
+from .recipes.story import cover_line, myth_first, share_last, share_line
 from .reviewer import review_frames, review_illustration, review_text
 from .store import draft_key, get_store, video_key
 from .topics import sync_topics
@@ -206,7 +206,7 @@ def produce(
             s["follow"] = f"FOLLOW {config.HANDLE.upper()}"
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
     if result.world:
-        storyboard.update(world=result.world, worldData=result.world_data)
+        storyboard.update(world=result.world, worldData=result.world_data, cover=cover_line(scenes[0]))
     built_set: dict[str, Any] = {}
     if result.world and sets.enabled(topic):
         # A 3D set written for this reel replaces the shared world; if it fails its checks, the world stays.

@@ -263,6 +263,22 @@ def myth_first(scene: dict[str, Any]) -> dict[str, Any]:
     return {**scene, "chapter": "THE MYTH", "headline": head}
 
 
+def cover_line(scene: dict[str, Any]) -> str:
+    """The cover's myth as one plain sentence ("The myth: summer is hot because Earth moves closer to the Sun."),
+    not the opening headline's fragment. Taken from the opening narration, with the headline's key phrase highlighted."""
+    said = " ".join(str(scene.get("narration", "")).split())
+    m = re.search(r"the myth\s*:\s*(.+?[.!?])(?:\s|$)", said, re.I) or re.search(r"the myth\s*:\s*(.+)$", said, re.I)
+    body = (m.group(1) if m else re.split(r"(?<=[.!?])\s", said)[0]).strip()
+    if not body:
+        return str(scene.get("headline", ""))
+    if body[-1] not in ".!?":
+        body += "."
+    accent = re.search(r"\*([^*]+)\*", str(scene.get("headline", "")))
+    if accent and (hit := re.search(re.escape(accent.group(1).strip()), body, re.I)):
+        body = body[:hit.start()] + "*" + hit.group(0) + "*" + body[hit.end():]
+    return f"The myth: {body}"
+
+
 def _tidy_world(scenes: list[dict[str, Any]]) -> None:
     """Labels only where they add something: none over a stat or stamp, a few at most. A tag that never changes says nothing."""
     left = MAX_CALLOUTS

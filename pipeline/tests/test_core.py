@@ -679,5 +679,17 @@ export const Set: React.FC<WorldProps> = ({ index, into }) => {
         self.assertTrue(enabled({"params": {"set": True}}))
 
 
+class CoverLine(unittest.TestCase):
+    def test_the_cover_says_the_myth_as_a_sentence(self):
+        from reelbot.recipes.story import cover_line
+        scene = {"headline": "The myth: *closer* means summer", "narration": "The myth: summer is hot because Earth moves closer to the Sun. Is it?"}
+        self.assertEqual(cover_line(scene), "The myth: summer is hot because Earth moves *closer* to the Sun.")
+
+    def test_without_the_word_myth_it_uses_the_first_sentence(self):
+        from reelbot.recipes.story import cover_line
+        self.assertEqual(cover_line({"headline": "x", "narration": "water spins the other way down south. Let's check"}),
+                         "The myth: water spins the other way down south.")
+
+
 if __name__ == "__main__":
     unittest.main()
