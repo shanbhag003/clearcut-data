@@ -215,12 +215,16 @@ def produce(
             _render(dict(storyboard, world=name, worldFallback=result.world), out_dir, stills_only=True)
             return out_dir / "frames"
 
+        all_shots = scenes
         scenes = sets.fewer_shots(scenes)  # the set tells the story; cards only where they add something
         storyboard["scenes"] = scenes
         built_set = sets.design(draft_id, scenes, topic["claim"], result.summary, str(result.raw.get("research", {}).get("analogy", "")),
                                 set_stills, previous, log)
         if built_set.get("name"):
             storyboard.update(world=built_set["name"], worldFallback=result.world)
+        else:  # no set after all: the cards it made room for come back
+            scenes = [dict(s, shot=a["shot"]) if a.get("shot") and not s.get("shot") else s for s, a in zip(scenes, all_shots)]
+            storyboard["scenes"] = scenes
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)

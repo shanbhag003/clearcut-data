@@ -130,6 +130,7 @@ Each is the last frame of one beat. The middle of each frame is a 3D set built f
 
 Judge the set the way a viewer would. Fail it only for real problems:
 - you can't tell what the model is meant to be, or it looks like random boxes
+- (the last beat has a question card over the lower middle: labels there may sit behind it, that's fine)
 - the set doesn't show what its beat says (judge beats without [SHOT]; [SHOT] beats have a card on top)
 - it doesn't show the story's actual subject (a stand-in or metaphor, like a town for the body), so a viewer
   wouldn't connect the picture with what is being said
@@ -191,7 +192,7 @@ def _beats(scenes: list[dict[str, Any]]) -> str:
 
 # With a set, the story is told in the model, so explainer cards are kept for what only they can show:
 # counts and comparisons first, whole lists next; a set beats a generic card for everything else.
-SHOT_PRIORITY = ["count", "compare", "timeline", "cards", "person", "layers", "tilt", "steps"]
+SHOT_PRIORITY = ["photo", "count", "compare", "timeline", "cards", "person", "layers", "tilt", "steps"]
 MAX_SHOTS_WITH_SET = 3
 
 

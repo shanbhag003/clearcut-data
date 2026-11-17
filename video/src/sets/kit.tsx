@@ -299,7 +299,7 @@ export const makeIso = (cam: Cam) => {
     const [sx, sy] = p(o.x, o.y, o.z ?? 0);
     const right = (o.side ?? "right") === "right";
     const w = Math.max(o.text.length * 21, (o.sub ?? "").length * 15) + 40;
-    const lx = right ? sx + 46 : sx - 46 - w;
+    const lx = Math.min(1080 - 24 - w, Math.max(24, right ? sx + 46 : sx - 46 - w)); // always fully on screen
     const ly = sy - 74;
     const accent = o.accent ?? "#FFC145";
     return (
@@ -516,7 +516,7 @@ export const makeIso = (cam: Cam) => {
     const { sx, sy } = o;
     const right = (o.side ?? "right") === "right";
     const w = Math.max(o.text.length * 21, (o.sub ?? "").length * 15) + 40;
-    const lx = right ? sx + 46 : sx - 46 - w;
+    const lx = Math.min(1080 - 24 - w, Math.max(24, right ? sx + 46 : sx - 46 - w)); // always fully on screen
     const ly = sy - 74;
     const accent = o.accent ?? "#FFC145";
     return (
