@@ -68,8 +68,11 @@ DESIGN IT
    - Jupiter: Jupiter itself, cut open, with a probe falling through its cloud bands.
    - the Earth itself (its spin, storms, oceans, day and night): EarthBackdrop, the realistic planet from NASA's
      satellite map, on the beats that happen at the scale of the planet (give those beats a view; storms spin the
-     right way by themselves; axis shows which way Earth turns; deflect shows winds bending). Use your own detailed
-     model for the human-scale beats (a sink, a house, a field) and fade it out while the Earth is shown.
+     right way by themselves; axis shows which way Earth turns; deflect shows winds bending). It is the ONLY Earth:
+     never draw the Earth yourself (no iso.planet("earth"), no rounded globe). Use your own detailed model for the
+     human-scale beats and fade it out while the Earth is shown. Decide beat by beat from the words: a beat that
+     talks about the sink (or the house, the field...) shows that model, a beat about the planet, storms or winds
+     shows EarthBackdrop. Never show the planet on a beat about the sink.
    - space: iso.planet gives the Sun, the Moon and the planets with their real looks; never
      build a planet from rounded shapes. Put them over a dark table or in orbit rings, with the action around them.
    - everyday things (water draining, a cup, a sink, a kitchen): the real objects, built in detail, at the scale
@@ -131,6 +134,9 @@ Each is the last frame of one beat. The middle of each frame is a 3D set built f
 Judge the set the way a viewer would. Fail it only for real problems:
 - you can't tell what the model is meant to be, or it looks like random boxes
 - (the last beat has a question card over the lower middle: labels there may sit behind it, that's fine)
+- a beat shows the wrong scale: it talks about the sink (or another everyday thing) but shows the planet, or it
+  talks about the planet but shows the everyday model. Check every beat's words against its picture.
+- two different Earths in one reel (a drawn globe and the realistic satellite one): only the realistic one is allowed
 - the set doesn't show what its beat says (judge beats without [SHOT]; [SHOT] beats have a card on top)
 - it doesn't show the story's actual subject (a stand-in or metaphor, like a town for the body), so a viewer
   wouldn't connect the picture with what is being said
