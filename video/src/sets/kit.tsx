@@ -7,6 +7,7 @@
 import React from "react";
 import { interpolate, random } from "remotion";
 import { Human, humanAt, type Organ } from "./human";
+import { PlanetFace } from "../worlds/planets";
 
 export type Cam = { x: number; y: number; z?: number; zoom: number; yaw?: number; cx?: number; cy?: number };
 type P3 = [number, number, number];
@@ -528,11 +529,25 @@ export const makeIso = (cam: Cam) => {
       </g>
     );
   };
+  /** A planet, moon or the Sun with its real look (Earth's oceans and clouds, Jupiter's bands, the Sun's boiling
+   * surface), floating with its centre at (x, y, z) and radius r units. id: sun, mercury, venus, earth, moon, mars,
+   * jupiter, saturn. It turns slowly with frame. Never build a planet from plain rounded shapes. */
+  const planet = (o: { id: string; x: number; y: number; z?: number; r: number; frame: number; glow?: string; key?: string; opacity?: number }) => {
+    const [sx, sy] = p(o.x, o.y, o.z ?? 0);
+    const R = o.r * cam.zoom;
+    return (
+      <g key={o.key} opacity={o.opacity ?? 1}>
+        {o.id === "sun" || o.glow ? <circle cx={sx} cy={sy} r={R * 1.6} fill={o.glow ?? "#FFB84D"} opacity={0.22} /> : null}
+        <PlanetFace id={o.id} x={sx} y={sy} r={R} frame={o.frame} uid={`set-${o.key ?? o.id}`} />
+      </g>
+    );
+  };
+
   /** Draw a list back to front: give each item its anchor point. */
   const sort = (items: { x: number; y: number; z?: number; el: React.ReactNode }[]) =>
     items.map((it) => ({ d: depth(it.x, it.y, it.z ?? 0), el: it.el })).sort((a, b) => a.d - b.d).map((it, i) => <React.Fragment key={i}>{it.el}</React.Fragment>);
 
-  return { p, depth, ground, prism, box, house, tower, city, figure, hill, lamp, fence, scatter, ellipsoid, tube, panel, human, organAt, labelAt, slab, cylinder, ball, tree, water, path, glow, label, sort, zoom: cam.zoom };
+  return { p, depth, ground, prism, box, house, tower, city, figure, hill, lamp, fence, scatter, ellipsoid, tube, panel, human, organAt, labelAt, planet, slab, cylinder, ball, tree, water, path, glow, label, sort, zoom: cam.zoom };
 };
 
 /** The SVG every set draws into: full frame, with a soft table-top vignette under the scene. The model fades out

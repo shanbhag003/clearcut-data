@@ -66,6 +66,10 @@ DESIGN IT
    - seasons: a tabletop model of the Sun and a tilted Earth on its orbit, with the sunlit half and the seasons.
    - lightning and thunder: a storm cloud over a landscape, the bolt, the town and a house far away.
    - Jupiter: Jupiter itself, cut open, with a probe falling through its cloud bands.
+   - space and Earth: iso.planet gives the Sun, Earth, the Moon and the planets with their real looks; never
+     build a planet from rounded shapes. Put them over a dark table or in orbit rings, with the action around them.
+   - everyday things (water draining, a cup, a sink, a kitchen): the real objects, built in detail, at the scale
+     where the story happens, next to the big picture if the story compares the two.
    Use real places, organs, planets and machines; a metaphor only if the subject itself can never be shown (time).
    No towns, streets or city blocks unless the story is about a place. Never abstract pads, plain cubes, floating
    icons or game pieces. (The example below is a river valley only because that story is about a place.)
