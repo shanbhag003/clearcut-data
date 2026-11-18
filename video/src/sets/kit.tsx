@@ -9,6 +9,7 @@ import { interpolate, random } from "remotion";
 import { Human, humanAt, type Organ } from "./human";
 import { PlanetFace } from "../worlds/planets";
 import { RealEarth } from "../worlds/RealEarth";
+import { fonts } from "../theme";
 
 export type Cam = { x: number; y: number; z?: number; zoom: number; yaw?: number; cx?: number; cy?: number };
 type P3 = [number, number, number];
@@ -71,6 +72,17 @@ export const since = (index: number, into: number, at: number, dur = 30) => (ind
 export const until = (index: number, into: number, at: number, dur = 24) => 1 - since(index, into, at, dur);
 
 export type Iso = ReturnType<typeof makeIso>;
+
+/** Where a label's tag goes: on the asked-for side of its pin if it fits, else the other side, and never off screen.
+ * The width is measured generously (the reel's bold font is wide), so a long name never runs past the edge. */
+const placeLabel = (sx: number, text: string, sub?: string, side?: "left" | "right") => {
+  const w = Math.min(1080 - 48, Math.max(text.length * 22.5, (sub ?? "").length * 15.5) + 48);
+  const fitsRight = sx + 46 + w <= 1080 - 24;
+  const fitsLeft = sx - 46 - w >= 24;
+  const right = (side ?? "right") === "right" ? fitsRight || !fitsLeft : !(fitsLeft || !fitsRight);
+  const lx = Math.min(1080 - 24 - w, Math.max(24, right ? sx + 46 : sx - 46 - w));
+  return { right, w, lx };
+};
 
 export const makeIso = (cam: Cam) => {
   const yaw = ((cam.yaw ?? 0) * Math.PI) / 180;
@@ -297,9 +309,7 @@ export const makeIso = (cam: Cam) => {
    * Words only: numbers on screen come from the beat's stat or shot, never from the set. */
   const label = (o: { x: number; y: number; z?: number; text: string; sub?: string; side?: "left" | "right"; accent?: string; opacity?: number; key?: string }) => {
     const [sx, sy] = p(o.x, o.y, o.z ?? 0);
-    const right = (o.side ?? "right") === "right";
-    const w = Math.max(o.text.length * 21, (o.sub ?? "").length * 15) + 40;
-    const lx = Math.min(1080 - 24 - w, Math.max(24, right ? sx + 46 : sx - 46 - w)); // always fully on screen
+    const { right, w, lx } = placeLabel(sx, o.text, o.sub, o.side)
     const ly = sy - 74;
     const accent = o.accent ?? "#FFC145";
     return (
@@ -308,8 +318,8 @@ export const makeIso = (cam: Cam) => {
         <circle cx={sx} cy={sy} r={7} fill={accent} />
         <path d={`M${sx},${sy} L${right ? lx : lx + w},${ly + 26}`} stroke={accent} strokeWidth={2.5} />
         <rect x={lx} y={ly} width={w} height={o.sub ? 78 : 52} rx={14} fill="rgba(12,13,10,0.92)" stroke={accent} strokeWidth={2} />
-        <text x={lx + 20} y={ly + 36} fill="#F3EEE3" fontFamily="Space Grotesk, Inter, sans-serif" fontWeight={700} fontSize={32}>{o.text}</text>
-        {o.sub ? <text x={lx + 20} y={ly + 66} fill={accent} fontFamily="JetBrains Mono, monospace" fontSize={22} letterSpacing={1}>{o.sub.toUpperCase()}</text> : null}
+        <text x={lx + 20} y={ly + 36} fill="#F3EEE3" fontFamily={fonts.display} fontWeight={700} fontSize={32}>{o.text}</text>
+        {o.sub ? <text x={lx + 20} y={ly + 66} fill={accent} fontFamily={fonts.mono} fontSize={22} letterSpacing={1}>{o.sub.toUpperCase()}</text> : null}
       </g>
     );
   };
@@ -514,9 +524,7 @@ export const makeIso = (cam: Cam) => {
   /** The same label, pinned to a screen point (for example an organ from `organAt`). */
   const labelAt = (o: { sx: number; sy: number; text: string; sub?: string; side?: "left" | "right"; accent?: string; opacity?: number; key?: string }) => {
     const { sx, sy } = o;
-    const right = (o.side ?? "right") === "right";
-    const w = Math.max(o.text.length * 21, (o.sub ?? "").length * 15) + 40;
-    const lx = Math.min(1080 - 24 - w, Math.max(24, right ? sx + 46 : sx - 46 - w)); // always fully on screen
+    const { right, w, lx } = placeLabel(sx, o.text, o.sub, o.side)
     const ly = sy - 74;
     const accent = o.accent ?? "#FFC145";
     return (
@@ -525,8 +533,8 @@ export const makeIso = (cam: Cam) => {
         <circle cx={sx} cy={sy} r={7} fill={accent} />
         <path d={`M${sx},${sy} L${right ? lx : lx + w},${ly + 26}`} stroke={accent} strokeWidth={2.5} />
         <rect x={lx} y={ly} width={w} height={o.sub ? 78 : 52} rx={14} fill="rgba(12,13,10,0.92)" stroke={accent} strokeWidth={2} />
-        <text x={lx + 20} y={ly + 36} fill="#F3EEE3" fontFamily="Space Grotesk, Inter, sans-serif" fontWeight={700} fontSize={32}>{o.text}</text>
-        {o.sub ? <text x={lx + 20} y={ly + 66} fill={accent} fontFamily="JetBrains Mono, monospace" fontSize={22} letterSpacing={1}>{o.sub.toUpperCase()}</text> : null}
+        <text x={lx + 20} y={ly + 36} fill="#F3EEE3" fontFamily={fonts.display} fontWeight={700} fontSize={32}>{o.text}</text>
+        {o.sub ? <text x={lx + 20} y={ly + 66} fill={accent} fontFamily={fonts.mono} fontSize={22} letterSpacing={1}>{o.sub.toUpperCase()}</text> : null}
       </g>
     );
   };
