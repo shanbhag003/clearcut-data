@@ -659,7 +659,8 @@ export const Set: React.FC<WorldProps> = ({ index, into }) => {
 
     def test_one_camera_per_beat_and_safe_imports(self):
         from reelbot.sets import check_code
-        self.assertTrue(any("cameras" in p for p in check_code(self.GOOD, 3)))
+        self.assertEqual(check_code(self.GOOD, 3), [])  # a camera count that doesn't match is harmless, never a rejection
+        self.assertTrue(any("CAMS" in p for p in check_code(self.GOOD.replace("const CAMS", "const VIEWS"), 2)))
         sneaky = self.GOOD.replace('import { random } from "remotion";', 'import { random } from "remotion";\nimport fs from "fs";')
         self.assertTrue(any("imports" in p for p in check_code(sneaky, 2)))
         self.assertTrue(any("Math.random" in p for p in check_code(self.GOOD + "const jitter = Math.random();\n", 2)))

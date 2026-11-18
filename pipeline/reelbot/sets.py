@@ -179,10 +179,8 @@ def check_code(code: str, n_beats: int) -> list[str]:
     cams = re.search(r"const CAMS\s*:\s*Cam\[\]\s*=\s*\[(.*?)\n\];", code, re.S)
     if not cams:
         problems.append("needs `const CAMS: Cam[] = [ ... ];` with one camera per beat")
-    else:  # each camera: an object literal with a zoom, a fitCam(...), or a name like WIDE
-        k = len(re.findall(r"\{[^{}]*zoom[^{}]*\}|fitCam\(|^\s*[A-Z_]+\s*,?\s*(?://.*)?$", cams.group(1), re.M))
-        if k != n_beats:
-            problems.append(f"CAMS has {k} cameras; it needs exactly {n_beats}, one per beat")
+    # Not counted: the count can't be read reliably from code, and a short list is harmless (the camera holds its
+    # last position). An earlier strict count threw away a good set over a miscount (h038).
     return problems
 
 
