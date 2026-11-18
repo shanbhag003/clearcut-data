@@ -105,6 +105,11 @@ A COMPLETE EXAMPLE SET (a different topic; match its structure and quality, neve
 {example}
 ```
 
+PLAN FIRST: start the file with `const PLAN: string[] = [...]`, one line per beat in order, saying what the screen
+shows on that beat and why it matches the words, e.g. "beat 6: close-up of the bathroom sink, water swirling down the
+drain". Read each beat's narration: the picture shows the thing the words talk about (the sink when it says sink, the
+planet when it says Earth or storms). Then build the set so each beat looks exactly like its PLAN line.
+
 FILE CONTRACT
 - Imports, exactly these and nothing else (use what you need):
     import React from "react";
@@ -148,7 +153,13 @@ Judge the set the way a viewer would. Fail it only for real problems:
 - labels unreadable, overlapping each other, or any number written in the set
 - broken drawing: shapes in the wrong order (far things over near ones), stray polygons, empty frames
 
-Return JSON: {{"pass": true|false, "problems": ["beat N: problem and the concrete fix", ...], "praise": "what works"}}"""
+Then check EVERY beat on its own, one by one: say what you actually see in its frame, and whether it shows what that
+beat's words (and its plan line) are about. A beat whose picture is about something else does not match, even if the
+picture is nice. ([SHOT] beats have a card on top: say "card" and they match.)
+
+Return JSON: {{"beats": [{{"beat": 0, "shows": "what is in the frame, in a few words", "matches": true|false,
+"fix": "if it doesn't match: what this beat must show"}}, ... one per frame],
+"pass": true|false, "problems": ["beat N: problem and the concrete fix", ...], "praise": "what works"}}"""
 
 ALLOWED_IMPORTS = {"react", "remotion", "../worlds", "./kit"}
 BANNED = re.compile(r"\b(fetch|XMLHttpRequest|window|document|globalThis|eval|Function|require|localStorage|sessionStorage|"
@@ -292,9 +303,9 @@ def design(
         # 3. Render and look.
         for attempt in (1, 2):
             frames = render_stills(name)
-            verdict = _review(frames, scenes, topic)
+            verdict = _review(frames, scenes, topic, code)
             ok = bool(verdict.get("pass", True))
-            problems = [str(p) for p in verdict.get("problems", [])][:8]
+            problems = [str(p) for p in verdict.get("problems", [])][:10]
             log.append(f"set: look check {attempt}: {'passed' if ok else 'failed: ' + '; '.join(problems)[:300]}")
             if ok:
                 return {"name": name, "code": code, "praise": str(verdict.get("praise", ""))[:200]}
@@ -327,13 +338,41 @@ def _compile(name: str) -> str:
     return "\n".join(lines[:8])
 
 
-def _review(frames_dir: Path, scenes: list[dict[str, Any]], topic: str) -> dict[str, Any]:
+def plan_lines(code: str) -> list[str]:
+    """The set's own beat-by-beat plan (const PLAN = [...]), so the review can hold each frame to it."""
+    m = re.search(r"const PLAN\s*(?::\s*string\[\])?\s*=\s*\[(.*?)\];", code, re.S)
+    return [x.strip() for x in re.findall(r"\"((?:[^\"\\]|\\.)*)\"|`([^`]*)`", m.group(1)) for x in x if x] if m else []
+
+
+def mismatched(verdict: dict[str, Any], scenes: list[dict[str, Any]]) -> list[str]:
+    """Beats (without a card on top) whose picture is about something other than their words: a hard failure."""
+    out = []
+    for b in verdict.get("beats") or []:
+        try:
+            i = int(b.get("beat"))
+        except (TypeError, ValueError):
+            continue
+        if 0 <= i < len(scenes) and not scenes[i].get("shot") and b.get("matches") is False:
+            out.append(f"beat {i}: shows {b.get('shows', '?')}, but its words are about something else; "
+                       f"{b.get('fix') or 'show what the narration talks about'}")
+    return out
+
+
+def _review(frames_dir: Path, scenes: list[dict[str, Any]], topic: str, code: str = "") -> dict[str, Any]:
+    plan = plan_lines(code)
     lines = []
     for i, s in enumerate(scenes):
         mark = " [SHOT]" if s.get("shot") else ""
-        lines.append(f"- scene-{i}.png: beat {i}{mark}: {str(s.get('headline', '')).replace('*', '')} / {s.get('narration', '')}")
+        planned = f"\n  plan: {plan[i]}" if i < len(plan) else ""
+        lines.append(f"- scene-{i}.png: beat {i}{mark}: {str(s.get('headline', '')).replace('*', '')} / {s.get('narration', '')}{planned}")
     try:
         out = look_json(REVIEW_PROMPT.format(idea=topic, beats="\n".join(lines)), str(frames_dir))
     except LLMUnavailable:
         return {"pass": True, "problems": []}
-    return out if isinstance(out, dict) else {"pass": True, "problems": []}
+    if not isinstance(out, dict):
+        return {"pass": True, "problems": []}
+    wrong = mismatched(out, scenes)
+    if wrong:  # a single beat with the wrong picture fails the set, whatever the overall verdict said
+        out["pass"] = False
+        out["problems"] = wrong + [str(p) for p in out.get("problems", [])]
+    return out

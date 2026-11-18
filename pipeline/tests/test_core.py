@@ -692,5 +692,23 @@ class CoverLine(unittest.TestCase):
                          "The myth: water spins the other way down south.")
 
 
+class SetBeatMatch(unittest.TestCase):
+    def test_the_plan_is_read_from_the_set(self):
+        from reelbot.sets import plan_lines
+        code = 'const PLAN: string[] = [\n  "beat 0: the whole bathroom",\n  "beat 1: the planet with storms",\n];\nconst CAMS = [];'
+        self.assertEqual(plan_lines(code), ["beat 0: the whole bathroom", "beat 1: the planet with storms"])
+        self.assertEqual(plan_lines("const CAMS = [];"), [])
+
+    def test_one_beat_with_the_wrong_picture_fails_the_set(self):
+        from reelbot.sets import mismatched
+        scenes = [{"narration": "a"}, {"narration": "b", "shot": {"kind": "cards"}}, {"narration": "c"}]
+        verdict = {"pass": True, "beats": [{"beat": 0, "matches": True}, {"beat": 1, "matches": False},
+                                           {"beat": 2, "matches": False, "shows": "South America", "fix": "show the sink"}]}
+        wrong = mismatched(verdict, scenes)
+        self.assertEqual(len(wrong), 1)  # beat 1 has a card on top, so only beat 2 counts
+        self.assertIn("South America", wrong[0])
+        self.assertIn("show the sink", wrong[0])
+
+
 if __name__ == "__main__":
     unittest.main()
