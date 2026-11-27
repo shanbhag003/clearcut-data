@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import asdict
@@ -225,6 +226,8 @@ def produce(
         else:  # no set after all: the cards it made room for come back
             scenes = [dict(s, shot=a["shot"]) if a.get("shot") and not s.get("shot") else s for s, a in zip(scenes, all_shots)]
             storyboard["scenes"] = scenes
+    if result.world and (bed := ambience(scenes, built_set.get("code", ""))):
+        storyboard["ambience"] = bed  # a storm, the sea or an indoor room, when that's what the reel is about
 
     # Look at the actual frames before spending minutes on the full render.
     _render(storyboard, out_dir, stills_only=True)
@@ -323,6 +326,24 @@ def _save_and_send(store, draft: dict[str, Any], out_dir: Path, notify: bool,
 
 
 ALL_PLATFORMS = ("instagram", "youtube")
+
+
+STORM_WORDS = re.compile(r"\b(storms?|lightning|thunder|rain|hurricanes?|cyclones?|tornado(es)?|monsoon)\b", re.I)
+OCEAN_WORDS = re.compile(r"\b(oceans?|seas?|tides?|waves?|coral|reefs?|beach|shore)\b", re.I)
+ROOM_WORDS = re.compile(r"\b(museum|gallery|lab|laboratory|classroom|room|studio)\b", re.I)
+
+
+def ambience(scenes: list[dict[str, Any]], set_code: str = "") -> str | None:
+    """The background sound for a story reel: a storm or the sea when that's what it's about, a quiet room when its set
+    is indoors; otherwise None, and the world's own bed plays (space hum, high wind, heartbeat)."""
+    words = " ".join(str(s.get("narration", "")) + " " + str(s.get("headline", "")) for s in scenes)
+    storm, ocean = len(STORM_WORDS.findall(words)), len(OCEAN_WORDS.findall(words))
+    if max(storm, ocean) >= 2:
+        return "amb-storm" if storm >= ocean else "amb-ocean"
+    plan = " ".join(re.findall(r"const PLAN[^;]*;", set_code, re.S))
+    if len(ROOM_WORDS.findall(plan)) >= 2:
+        return "amb-room"
+    return None
 
 
 def daily_recipe(topic: dict[str, Any]) -> str:

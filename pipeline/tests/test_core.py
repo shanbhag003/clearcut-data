@@ -710,5 +710,18 @@ class SetBeatMatch(unittest.TestCase):
         self.assertIn("show the sink", wrong[0])
 
 
+class Ambience(unittest.TestCase):
+    def test_the_background_fits_the_topic(self):
+        from reelbot.make import ambience
+        storm = [{"narration": "Lightning strikes during storms."}, {"narration": "Thunder follows the flash."}]
+        sea = [{"narration": "Ocean waves carry heat."}, {"headline": "The *sea* rises"}]
+        plain = [{"narration": "Black holes are just heavy."}]
+        self.assertEqual(ambience(storm), "amb-storm")
+        self.assertEqual(ambience(sea), "amb-ocean")
+        self.assertIsNone(ambience(plain))
+        museum = 'const PLAN: string[] = ["beat 0: the museum gallery", "beat 1: a gallery display"];'
+        self.assertEqual(ambience(plain, museum), "amb-room")
+
+
 if __name__ == "__main__":
     unittest.main()

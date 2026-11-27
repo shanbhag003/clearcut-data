@@ -147,7 +147,7 @@ const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean; firs
   </>
 );
 
-export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, worldData, worldFallback, sfx = false }) => {
+export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, worldData, worldFallback, ambience, sfx = false }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const beats = scenes as BeatScene[];
@@ -163,6 +163,7 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
       break;
     }
   }
+  const verdict = beats.reduce((at, b, i) => (b.stamp ? i : at), -1);
   // Big words need room: the world glides down while a stat or stamp is on screen.
   const room = (b?: BeatScene) => (b?.stat ? 130 : b?.stamp ? 90 : 0);
   const glide = interpolate(frame - starts[index], [0, 18], [0, 1], clamp);
@@ -180,7 +181,11 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
       ) : null}
       {/* Top and bottom fall away to dark, so words always read over the world. */}
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,1) 0%, rgba(14,15,11,0.97) 16%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 58%, rgba(14,15,11,1) 70%)" }} />
-      {sfx && AMBIENCE[worldFallback ?? world ?? ""] ? <Audio src={sound(AMBIENCE[worldFallback ?? world ?? ""])} loop volume={0.09} /> : null}
+      {sfx && (ambience || AMBIENCE[worldFallback ?? world ?? ""]) ? (
+        <Audio src={sound(ambience || AMBIENCE[worldFallback ?? world ?? ""])} loop volume={0.09} />
+      ) : null}
+      {/* Tension builds for the two seconds before the verdict stamp lands */}
+      {sfx && verdict > 0 ? <Sequence from={Math.max(0, starts[verdict] + 8 - 60)} durationInFrames={62} layout="none"><Audio src={sound("riser")} volume={0.28} /></Sequence> : null}
       {beats.map((b, i) => (
         <Sequence key={i} from={starts[i]} durationInFrames={beatFrames(b)} name={`${i}-${b.chapter}`}>
           <BeatChrome beat={b} frames={beatFrames(b)} sfx={sfx} first={i === 0} />

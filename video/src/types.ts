@@ -163,6 +163,8 @@ export type Storyboard = {
   /** Story mode: the world that stays on screen (video/src/worlds), and its data. */
   world?: string;
   worldData?: Record<string, any>;
+  /** The background sound bed (video/public/sound/<name>.mp3), chosen for the topic; otherwise the world's own. */
+  ambience?: string;
   /** The cover's line: the myth as one plain sentence (story reels). */
   cover?: string;
   /** A shared world to draw if `world` is a set written for this reel and it fails. */
