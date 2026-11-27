@@ -48,7 +48,7 @@ const SceneShell: React.FC<{ scene: Scene; frames: number; index: number; sfx: b
       <Captions narration={scene.narration} headline={"headline" in scene ? scene.headline : undefined}
         frames={scene.durationInFrames ?? frames - 12} />
       {scene.audio ? <Audio src={staticFile(scene.audio)} /> : null}
-      {sfx && index > 0 ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.35} /> : null}
+      {sfx && index > 0 ? <Audio src={staticFile("sound/whoosh-soft.mp3")} volume={0.3} /> : null}
       {effects.map(([at, name, volume], i) => (
         <Sequence key={i} from={at} layout="none">
           <Audio src={staticFile(`sfx/${name}.wav`)} volume={volume} />

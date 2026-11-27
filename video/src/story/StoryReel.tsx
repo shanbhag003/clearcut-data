@@ -116,7 +116,13 @@ const QuestionCard: React.FC<{ beat: BeatScene }> = ({ beat }) => {
   );
 };
 
-const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean }> = ({ beat, frames, sfx }) => (
+// Sound design (video/public/sound, made with ElevenLabs): a soft whoosh as the camera moves on each beat, a fast
+// swoosh when a card takes the screen, a counter tick for numbers, a deep hit for stamps and pop words, a shimmer on
+// the opening, and a quiet background bed for the world the reel is set in.
+const sound = (name: string) => staticFile(`sound/${name}.mp3`);
+const AMBIENCE: Record<string, string> = { Cosmos: "amb-space", RealEarth: "amb-earth", EarthGlobe: "amb-earth", HumanBody: "amb-body" };
+
+const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean; first: boolean }> = ({ beat, frames, sfx, first }) => (
   <>
     <div style={{ position: "absolute", top: 268, left: SAFE.side, right: SAFE.side, display: "flex", justifyContent: "space-between" }}>
       <Mono size={28} color={colors.ink} style={{ letterSpacing: 5, opacity: 0.8 }}>{beat.chapter.toUpperCase()}</Mono>
@@ -132,11 +138,12 @@ const BeatChrome: React.FC<{ beat: BeatScene; frames: number; sfx: boolean }> = 
     <QuestionCard beat={beat} />
     <Karaoke text={beat.narration} frames={beat.durationInFrames ?? frames} />
     {beat.audio ? <Audio src={staticFile(beat.audio)} /> : null}
-    {sfx ? <Audio src={staticFile("sfx/whoosh.wav")} volume={0.22} /> : null}
-    {sfx && beat.stat ? <Sequence from={4} layout="none"><Audio src={staticFile("sfx/tick.wav")} volume={0.5} /></Sequence> : null}
-    {sfx && beat.pop ? <Sequence from={6} layout="none"><Audio src={staticFile("sfx/thud.wav")} volume={0.9} /></Sequence> : null}
-    {sfx && beat.stamp ? <Sequence from={8} layout="none"><Audio src={staticFile("sfx/thud.wav")} volume={0.8} /></Sequence> : null}
-    {sfx && beat.card ? <Sequence from={4} layout="none"><Audio src={staticFile("sfx/pop.wav")} volume={0.5} /></Sequence> : null}
+    {sfx && first ? <Audio src={sound("shimmer")} volume={0.35} /> : null}
+    {sfx && !first ? <Audio src={sound(beat.shot ? "whoosh-fast" : "whoosh-soft")} volume={beat.shot ? 0.3 : 0.22} /> : null}
+    {sfx && beat.stat ? <Sequence from={4} layout="none"><Audio src={sound("tick")} volume={0.45} /></Sequence> : null}
+    {sfx && beat.pop ? <Sequence from={6} layout="none"><Audio src={sound("impact-stamp")} volume={0.7} /></Sequence> : null}
+    {sfx && beat.stamp ? <Sequence from={8} layout="none"><Audio src={sound("impact-stamp")} volume={0.75} /></Sequence> : null}
+    {sfx && beat.card ? <Sequence from={4} layout="none"><Audio src={sound("pop")} volume={0.45} /></Sequence> : null}
   </>
 );
 
@@ -173,9 +180,10 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
       ) : null}
       {/* Top and bottom fall away to dark, so words always read over the world. */}
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,1) 0%, rgba(14,15,11,0.97) 16%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 58%, rgba(14,15,11,1) 70%)" }} />
+      {sfx && AMBIENCE[worldFallback ?? world ?? ""] ? <Audio src={sound(AMBIENCE[worldFallback ?? world ?? ""])} loop volume={0.09} /> : null}
       {beats.map((b, i) => (
         <Sequence key={i} from={starts[i]} durationInFrames={beatFrames(b)} name={`${i}-${b.chapter}`}>
-          <BeatChrome beat={b} frames={beatFrames(b)} sfx={sfx} />
+          <BeatChrome beat={b} frames={beatFrames(b)} sfx={sfx} first={i === 0} />
         </Sequence>
       ))}
       <div style={{ position: "absolute", top: 246, left: SAFE.side, right: SAFE.side, height: 4, background: colors.faint, borderRadius: 2 }}>

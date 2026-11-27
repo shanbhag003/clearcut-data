@@ -67,7 +67,7 @@ def build_caption(result: RecipeResult, package: Package, label: str, full_links
             section("How we checked", method),
             section("Limits", limits),
             _sources(result.sources, full_links),
-            "All numbers are computed from the data, not by AI. AI voiceover.\nSpot a mistake? Tell us in the comments 👇",
+            "All numbers are computed from the data, not by AI. AI voiceover. Sound effects: ElevenLabs.\nSpot a mistake? Tell us in the comments 👇",
             f"{TAGLINE}\n{label} · {config.BRAND}",
             " ".join(_tags(package.hashtags)),
         ]
