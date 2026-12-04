@@ -305,7 +305,7 @@ def to_phonemes(text: str) -> str | None:
     return " ".join(p.strip() for p in out if p.strip())
 
 
-def speak(text: str, dest: Path, voice: str | None = None, speed: float = 1.08) -> int:
+def speak(text: str, dest: Path, voice: str | None = None, speed: float = 0.95) -> int:  # unhurried: viewers lost the thread at 1.08
     """Writes `dest` and returns its length in frames."""
     spoken = spell_numbers(speakable(text))
     phonemes = to_phonemes(spoken)

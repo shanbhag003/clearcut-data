@@ -9,7 +9,7 @@ import type { BeatScene, Storyboard } from "../types";
 import { hasWorld, WorldView } from "../worlds/view";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-export const BEAT_TAIL = 4; // beats run straight into each other, keeping the pace of the voice
+export const BEAT_TAIL = 12; // a short breath after each beat, so the idea lands before the next one
 export const beatFrames = (b: BeatScene) => (b.durationInFrames ?? 60) + BEAT_TAIL;
 
 /** Short phrases on screen; the word being spoken lights up. No word timestamps from the voice, so

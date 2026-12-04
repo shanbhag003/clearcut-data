@@ -150,7 +150,7 @@ def write(
             continue
         line = str(new.get("narration", "")).strip()
         extra = _numbers(line) - allowed
-        limit = 20 if scene["type"] == "beat" and not scene.get("card") else 40  # a story beat is 2-4 seconds
+        limit = 16 if scene["type"] == "beat" and not scene.get("card") else 40  # a story beat is one idea, said slowly
         if line and not extra and len(line.split()) <= limit:
             scene["narration"] = line
         elif line:

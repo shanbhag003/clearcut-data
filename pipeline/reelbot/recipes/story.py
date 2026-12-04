@@ -25,7 +25,7 @@ Use web search. Prefer primary sources (NOAA, NASA, WMO, IPCC, peer-reviewed pap
 The first beat must state the myth outright, in words anyone gets: its chapter is "THE MYTH", its headline starts "The
 myth:" and so does its narration. Viewers must know from the first second what is being tested. The last factual beat answers it, with a stamp: MYTH, TRUE or ONLY PARTLY.
 
-The reel is 12-16 short beats, each 2-4 seconds when spoken, told in this order:
+The reel is 11-13 short beats, each 3-5 seconds when spoken slowly, one idea per beat, told in this order:
 1. THE MYTH (1 beat): what people believe.
 2. WHAT'S TRUE (3-5 beats): the real science, one small step per beat, each step shown on screen before the next one
    uses it. Explain every cause in everyday words with something you can picture. Never use a word or idea you haven't
@@ -40,7 +40,7 @@ answer is "partly", say so.
 Rules:
 - Explain it like you're talking to a 5-year-old: short everyday words, one simple picture running through the whole reel ("the ocean has a fever"), no jargon. Stay accurate: simple words, never wrong ones.
 - Spell out every abbreviation (World Meteorological Organization, not WMO).
-- narration: at most 14 words. headline: at most 7 words, with one *accent* phrase in asterisks. No sentence fragments
+- narration: at most 12 words, one simple idea. headline: at most 7 words, with one *accent* phrase in asterisks. No sentence fragments
   that only make sense with sound off.
 - Every factual beat has "url" and "quote": 8-30 words copied exactly from that page that support the beat. A beat with
   no factual claim (the opening question) sets "open": true instead.
@@ -414,7 +414,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
               "Keep everything else the same, and find each on a different plain-HTML allowed page, copying the quote exactly: " + \
               "; ".join(f"{c['label']} ({c['why']}, {c['url']})" for c in failed)
         if len(beats) < MIN_BEATS:
-            fix += f" Only {len(beats)} beats held up, which leaves holes in the story: write 13-16 beats, each on a page you can quote exactly."
+            fix += f" Only {len(beats)} beats held up, which leaves holes in the story: write 11-13 beats, each on a page you can quote exactly."
         if gaps:
             fix += " A child couldn't follow the story. Fix these: " + "; ".join(gaps)
         retry = _research(topic, (params.get("brief", "") + sites + " " + fix).strip(), _prompt())
