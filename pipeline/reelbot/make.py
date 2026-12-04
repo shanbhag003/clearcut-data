@@ -15,7 +15,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, director, sets, telegram, visuals
+from . import config, director, photos, sets, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
@@ -209,6 +209,9 @@ def produce(
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
     if result.world:
         storyboard.update(world=result.world, worldData=result.world_data, cover=cover_line(scenes[0]))
+    if result.world:  # real pictures the beats asked for, found and annotated now (or dropped)
+        scenes = photos.resolve(draft_id, scenes, result.sources, log)
+        storyboard["scenes"] = scenes
     built_set: dict[str, Any] = {}
     if result.world and sets.enabled(topic):
         # A 3D set written for this reel replaces the shared world; if it fails its checks, the world stays.

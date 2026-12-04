@@ -117,7 +117,10 @@ export type Shot =
   | { kind: "steps"; items: { icon: string; label: string }[] }
   | { kind: "layers"; items: { label: string }[]; name?: string; body?: string }
   | { kind: "tilt"; light: "north" | "south" | "both" }
-  | { kind: "photo"; photo: string; caption?: string };
+  | { kind: "photo"; photo?: string; caption?: string; file?: string; w?: number; h?: number; credit?: string;
+      focus?: [number, number]; marks?: PhotoMark[] };
+/** A mark drawn onto a photo, in fractions of the picture (0-1). */
+export type PhotoMark = { type: "circle" | "arrow" | "path"; points: [number, number][]; r?: number; label?: string };
 /** EXPLAINED: one plain-language point, with the site it was checked on. */
 export type PointScene = SceneBase & { type: "point"; kicker: string; headline: string; body: string; icon: string; source: string };
 /** AI director: a component written for this reel (video/src/custom/), drawing `fallback`'s data.

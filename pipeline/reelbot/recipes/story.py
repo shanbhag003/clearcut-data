@@ -94,8 +94,12 @@ like any other beat, so give a compare or count the same "url" and "quote" as th
   ...2-5 going inwards], "name": "Jupiter"}}: the real planet, cut open to show its insides (gas giants show gas
   thickening into liquid, with a fuzzy core). Only for something that really has layers inside it; never for steps.
 - {{"kind": "tilt", "light": "north" | "south" | "both"}}: Earth's tilt and the Sun's light (seasons, day length).
-- {{"kind": "photo", "photo": "<id>", "caption": "optional, 2-6 words"}}: a real photograph filling the screen, like a
-  documentary. Available: {photos}.
+- {{"kind": "photo", "search": "what the picture shows, 3-8 plain words", "caption": "optional, 2-6 words"}}: a real
+  picture of the actual thing, filling the screen like a documentary: the camera pushes in and circles and arrows draw
+  onto it (veins on the back of a hand, a lightning bolt over a city, Saturn's rings from a spacecraft, a red blood
+  cell under a microscope). Use 2-3 per reel, on the beats where seeing the real thing makes the point. The search
+  words describe something that exists in a real photo, never an idea. Or a ready photo: "photo": "<id>" from
+  {photos}.
 Icons: lightning, sound, eye, ear, nose, tongue, hand, brain, heart, cell, bacteria, moon, star, sun, rocket, water,
 clock, scale, bulb, atom, fire, leaf, calendar, ruler, diamond, wind, magnet, planet, earth, globe, question, check,
 cross, car, plane, snail, thermometer, rain, snow, person, building, money.
@@ -237,8 +241,11 @@ def _shot(raw: Any, values: dict[str, float], allowed_numbers: set[str]) -> dict
             shot = {"kind": "layers", "items": items, **({"name": _txt(raw.get("name"), 20)} if raw.get("name") else {}),
                     **({"body": body} if body in PLANETS else {})} if len(items) >= 2 else None
         elif kind == "photo":
-            shot = {"kind": "photo", "photo": raw.get("photo"), **({"caption": _txt(raw.get("caption"), 40)} if raw.get("caption") else {})} \
-                if raw.get("photo") in PHOTOS else None
+            cap = {"caption": _txt(raw.get("caption"), 40)} if raw.get("caption") else {}
+            if raw.get("photo") in PHOTOS:
+                shot = {"kind": "photo", "photo": raw.get("photo"), **cap}
+            else:  # found and placed by reelbot.photos before the render, or dropped
+                shot = {"kind": "photo", "search": _txt(raw.get("search"), 70), **cap} if raw.get("search") else None
         elif kind == "tilt":
             shot = {"kind": "tilt", "light": raw.get("light") if raw.get("light") in ("north", "south", "both") else "north"}
         else:

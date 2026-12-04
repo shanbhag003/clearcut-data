@@ -5,7 +5,7 @@
 // World units: x to the right-back, y to the left-back, z up. The camera looks at (x, y, z) with a zoom
 // (pixels per unit) and a yaw (degrees) to orbit. Everything is drawn back to front: use `iso.sort`.
 import React from "react";
-import { interpolate, random } from "remotion";
+import { interpolate, random, useCurrentFrame } from "remotion";
 import { Human, humanAt, type Organ } from "./human";
 import { PlanetFace } from "../worlds/planets";
 import { RealEarth } from "../worlds/RealEarth";
@@ -50,7 +50,7 @@ export const beatCam = (cams: Cam[], index: number, into: number, glide = 34): C
 /** The model's extent in world units: everything you draw sits inside it. */
 export type Bounds = { x0: number; x1: number; y0: number; y1: number; z1?: number };
 /** Where the model may appear on screen: under a two-line headline, above the captions. */
-export const SCENE = { left: 40, right: 1040, top: 500, bottom: 1240 };
+export const SCENE = { left: 40, right: 1040, top: 490, bottom: 1290 };
 
 /** A camera that frames the whole model inside the scene area (between the headline and the captions), from
  * this yaw. Use it for wide shots, and for the first and last beat. `margin` < 1 leaves breathing room. */
@@ -561,7 +561,13 @@ export const makeIso = (cam: Cam) => {
 
 /** The SVG every set draws into: full frame, with a soft table-top vignette under the scene. The model fades out
  * above the scene area and below it, so it can never sit behind the headline or the captions. */
-export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Like a camera operator's hands: the whole set always drifts and breathes a little, so no frame is ever still.
+  const frame = useCurrentFrame();
+  const z = 1.035 + 0.035 * Math.sin(frame / 95);
+  const dx = 14 * Math.sin(frame / 140);
+  const dy = 8 * Math.sin(frame / 115 + 1);
+  return (
   <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
     <defs>
       <radialGradient id="stageFloor" cx="50%" cy="47%" r="52%"><stop offset="0%" stopColor="#1C2430" stopOpacity="0.9" /><stop offset="100%" stopColor="#0E0F0B" stopOpacity="0" /></radialGradient>
@@ -572,9 +578,10 @@ export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       <mask id="stageMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><rect x="0" y="0" width="1080" height="1920" fill="url(#stageFade)" /></mask>
     </defs>
     <rect x={0} y={300} width={1080} height={1250} fill="url(#stageFloor)" />
-    <g mask="url(#stageMask)">{children}</g>
+    <g mask="url(#stageMask)"><g transform={`translate(${540 + dx} ${900 + dy}) scale(${z}) translate(-540 -900)`}>{children}</g></g>
   </svg>
-);
+  );
+};
 
 /** The realistic Earth (NASA's satellite map, clouds, storms, city lights) behind a set, for the beats that happen at
  * the scale of the planet. `views` has one entry per beat: a RealEarth view ({ lon, lat, zoom, storms, axis,

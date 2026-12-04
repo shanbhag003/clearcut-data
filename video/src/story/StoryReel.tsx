@@ -180,7 +180,7 @@ export const StoryReel: React.FC<Storyboard> = ({ brand, scenes, theme, world, w
         </AbsoluteFill>
       ) : null}
       {/* Top and bottom fall away to dark, so words always read over the world. */}
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,1) 0%, rgba(14,15,11,0.97) 16%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 58%, rgba(14,15,11,1) 70%)" }} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(14,15,11,1) 0%, rgba(14,15,11,0.97) 16%, rgba(14,15,11,0.88) 24%, rgba(14,15,11,0) 40%, rgba(14,15,11,0) 62%, rgba(14,15,11,1) 73%)" }} />
       {sfx && (ambience || AMBIENCE[worldFallback ?? world ?? ""]) ? (
         <Audio src={sound(ambience || AMBIENCE[worldFallback ?? world ?? ""])} loop volume={0.09} />
       ) : null}

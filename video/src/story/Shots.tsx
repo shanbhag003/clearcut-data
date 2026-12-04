@@ -404,9 +404,87 @@ export const PHOTOS: Record<string, { file: string; caption: string; credit: str
   "cyclone-south": { file: "photos/cyclone-catarina-south.jpg", caption: "Cyclone Catarina, south of the equator", credit: "NASA · seen from the space station", eye: [0.48, 0.32], spin: 1 },
 };
 
-const Photo: React.FC<{ shot: Extract<Shot, { kind: "photo" }> }> = ({ shot }) => {
+// A picture found for this reel, filmed like a documentary: the camera keeps pushing in towards the spot the beat is
+// about, and circles, arrows and traced lines draw themselves onto the picture, then keep a slow pulse.
+const FRAME_TOP = 515; // under a two-line headline
+const FRAME_H = 860;
+const MoviePhoto: React.FC<{ shot: Extract<Shot, { kind: "photo" }>; frames: number }> = ({ shot, frames }) => {
   const frame = useCurrentFrame();
-  const p = PHOTOS[shot.photo];
+  const w = shot.w ?? 1600;
+  const h = shot.h ?? 1200;
+  const [fx, fy] = shot.focus ?? [0.5, 0.5];
+  const t = interpolate(frame, [0, Math.max(30, frames)], [0, 1], clamp);
+  const go = ease(t);
+  const base = Math.max(1080 / w, FRAME_H / h);
+  const S = base * (1.06 + 0.32 * go); // never stops moving: a steady push-in over the whole beat
+  const half = [1080 / (2 * S), FRAME_H / (2 * S)];
+  const keep = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+  const cx = keep(w / 2 + (fx * w - w / 2) * (0.25 + 0.75 * go), half[0], w - half[0]);
+  const cy = keep(h / 2 + (fy * h - h / 2) * (0.25 + 0.75 * go), half[1], h - half[1]);
+  const fadeIn = interpolate(frame, [0, 8], [0, 1], clamp);
+  const ink = colors.accent;
+  const sw = 7 / S; // strokes and labels keep their screen size while the picture grows
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: FRAME_TOP, height: FRAME_H, overflow: "hidden", opacity: fadeIn,
+      WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 7%, black 90%, transparent 100%)", maskImage: "linear-gradient(180deg, transparent 0%, black 7%, black 90%, transparent 100%)" }}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h, transformOrigin: "0 0",
+        transform: `translate(${540 - cx * S}px, ${FRAME_H / 2 - cy * S}px) scale(${S})` }}>
+        <Img src={staticFile(shot.file!)} style={{ width: w, height: h, display: "block" }} />
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+          {(shot.marks ?? []).map((m, k) => {
+            const at = 10 + k * 16;
+            const draw = ease(interpolate(frame, [at, at + 20], [0, 1], clamp));
+            if (draw <= 0) return null;
+            const pulse = 1 + 0.04 * Math.sin((frame - at) / 6);
+            const P = m.points.map(([x, y]) => [x * w, y * h]);
+            let d = "";
+            let tip: number[] = P[P.length - 1];
+            if (m.type === "circle") {
+              const r = (m.r ?? 0.08) * Math.min(w, h) * pulse;
+              const [x, y] = P[0];
+              d = `M ${x + r} ${y} A ${r} ${r} 0 1 1 ${x + r - 0.01} ${y - 0.5}`;
+              tip = [x + r * 0.75, y - r * 0.75];
+            } else if (m.type === "arrow") {
+              tip = P[0]; // the label sits at the arrow's tail, away from what it points at
+              d = "M " + P.map((p) => p.join(" ")).join(" L ");
+            } else {
+              d = "M " + P.map((p) => p.join(" ")).join(" L ");
+            }
+            const [ax, ay] = P[P.length - 1];
+            const [bx, by] = P[P.length - 2] ?? P[0];
+            const ang = Math.atan2(ay - by, ax - bx);
+            const head = 26 / S;
+            return (
+              <g key={k}>
+                <path d={d} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth={sw * 2.2} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={`${draw} 1`} />
+                <path d={d} fill="none" stroke={ink} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={`${draw} 1`} />
+                {m.type === "arrow" && draw > 0.95 ? (
+                  <path d={`M ${ax} ${ay} L ${ax - head * Math.cos(ang - 0.5)} ${ay - head * Math.sin(ang - 0.5)} M ${ax} ${ay} L ${ax - head * Math.cos(ang + 0.5)} ${ay - head * Math.sin(ang + 0.5)}`}
+                    stroke={ink} strokeWidth={sw} strokeLinecap="round" fill="none" />
+                ) : null}
+                {m.label && draw > 0.6 ? (
+                  <text x={tip[0] + 14 / S} y={tip[1] - 14 / S} fontFamily={fonts.display} fontWeight={700} fontSize={40 / S} fill={colors.ink}
+                    stroke="rgba(10,12,16,0.85)" strokeWidth={9 / S} paintOrder="stroke" opacity={interpolate(draw, [0.6, 1], [0, 1])}>{m.label}</text>
+                ) : null}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div style={{ position: "absolute", left: 40, right: 40, bottom: 56, display: "flex", flexDirection: "column", gap: 6 }}>
+        {shot.caption ? <div style={{ alignSelf: "flex-start", background: "rgba(10,12,16,0.82)", borderRadius: 12, padding: "10px 18px", fontFamily: fonts.display,
+          fontWeight: 700, fontSize: 36, color: colors.ink }}>{shot.caption}</div> : null}
+        {shot.credit ? <div style={{ alignSelf: "flex-start", fontFamily: fonts.mono, fontSize: 18, letterSpacing: 1, color: colors.ink, opacity: 0.7,
+          textShadow: "0 2px 6px #000" }}>{shot.credit.toUpperCase()}</div> : null}
+      </div>
+    </div>
+  );
+};
+
+const Photo: React.FC<{ shot: Extract<Shot, { kind: "photo" }>; frames: number }> = ({ shot, frames }) => {
+  const frame = useCurrentFrame();
+  if (shot.file) return <MoviePhoto shot={shot} frames={frames} />;
+  const p = PHOTOS[shot.photo ?? ""];
   if (!p) return null;
   const s = spring({ frame, fps: 30, config: { damping: 16 } });
   const turn = p.spin * frame * 0.06; // degrees: slow, but you can see which way it goes
@@ -508,7 +586,7 @@ export const ShotView: React.FC<{ shot?: Shot; frames: number }> = ({ shot, fram
       case "steps": return <Steps shot={shot} />;
       case "layers": return <Layers shot={shot} />;
       case "tilt": return <Tilt shot={shot} />;
-      case "photo": return <Photo shot={shot} />;
+      case "photo": return <Photo shot={shot} frames={frames} />;
       default: return null;
     }
   })();

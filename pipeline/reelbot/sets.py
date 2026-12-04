@@ -35,12 +35,18 @@ export const SETS: Record<string, React.FC<WorldProps>> = {};
 SET_PROMPT = """You are the production designer for clearcut.data, a science-myths channel of vertical 9:16 reels. Build the
 ONE detailed 3D set this reel happens in, as a Remotion component, using the isometric kit below.
 
-THE STANDARD (a top channel we're matching): the whole reel happens on one beautifully detailed model of the topic,
-seen from above at an angle like a model on a table (a slab with a thick edge). Every beat, something visibly
-happens IN the model that shows what the narration says: walls get built, water fills a moat, the city glows red
-when it burns, buildings fall, new ones rise, a route draws itself, a light turns on. The camera glides to where
-the action is. Labels are pinned to exact spots ("Moat", "Church Gate"). It is rich: dozens of objects of several
-kinds, not five boxes. It never looks like a slide or a chart.
+THE STANDARD (a top channel we're matching): the whole reel happens on one beautifully detailed model of THE
+SUBJECT ITSELF, big, filling the screen, seen from above at an angle like a model on a table (a slab with a thick
+edge). Nothing else is in the picture: no room around it, no museum, no lab, no desk, no screens or display panels
+that show the subject second-hand. In the reference, the old fort map IS the whole picture, and the story happens on
+it: walls get built, water fills a moat, the city glows red when it burns, gates slam shut, buildings fall, a route
+draws itself. The camera glides to where the action is. Labels are pinned to exact spots ("Moat", "Church Gate").
+It is rich: dozens of objects of several kinds, not five boxes. It never looks like a slide or a chart.
+
+IT MOVES LIKE A MOVIE: something is moving on screen in every frame of every beat. Each beat's event plays out over
+the whole beat (a light ray travels in, blood flows along the vein, the bolt grows down, rain falls, a wave rolls),
+never a change that snaps in and then sits still. Use `frame` for things that keep going (flows, pulses, spinning,
+drifting clouds, travelling dots) and `into` for the beat's event (grow over 20-60 frames, then keep it alive).
 
 TOPIC: {topic}
 THE ANSWER: {answer}
@@ -50,7 +56,7 @@ THE BEATS (index: chapter | headline | narration | what else is on screen):
 {beats}
 
 Notes on the beats:
-- Beats marked [SHOT] cover the middle of the screen with an explainer card while your set is dimmed behind it:
+- Beats marked [SHOT] cover the middle of the screen with a real photo while your set is dimmed behind it:
   keep the camera calm there, nothing important needs to happen.
 - Beats marked [STAT] or [STAMP] put a big number or stamp over the upper middle: keep the action lower.
 - The last beat is the ending: fly back to the first beat's camera, so the reel loops.
@@ -58,11 +64,13 @@ Notes on the beats:
 DESIGN IT
 1. The set IS the story's actual subject, built as a detailed miniature: what the narration talks about, so a
    viewer connects it instantly. Never a metaphor or a stand-in (a town standing for the body confuses people).
-   - the senses or anything about the body: iso.human, the kit's finished anatomical figure, standing on a stand
-     in a lab or museum room. Light up the organ each beat is about (lit), send a nerve signal from it to the
-     brain (signals), and show a close cut-away of that organ on an iso.panel beside the figure (an eye's lens,
-     the ear's balance canals, layers of skin with sensors). Pin labels on organs with iso.labelAt(iso.organAt(...)).
-     Never build a person from rounded parts or boxes.
+   - the whole body or the senses: iso.human, the kit's finished anatomical figure, big in the frame on a plain
+     stand (no room around it). Light up the organ each beat is about (lit), send a nerve signal from it to the
+     brain (signals). Pin labels on organs with iso.labelAt(iso.organAt(...)). Never build a person from rounded
+     parts or boxes.
+   - one part of the body (skin, veins, blood, an eye, a tooth, bones): that part itself as a giant cut-away block
+     filling the frame, the way a textbook model does: layers of skin as thick slabs, a vein as an iso.tube running
+     through them with blood cells flowing, light rays entering and going deep or shallow. Not a picture on a panel.
    - seasons: a tabletop model of the Sun and a tilted Earth on its orbit, with the sunlit half and the seasons.
    - lightning and thunder: a storm cloud over a landscape, the bolt, the town and a house far away.
    - Jupiter: Jupiter itself, cut open, with a probe falling through its cloud bands.
@@ -87,7 +95,8 @@ DESIGN IT
 4. Density: the wide shot is full of real detail (at least 60 objects): for places use iso.city, iso.tower,
    iso.scatter, iso.hill, iso.lamp, iso.figure; for bodies use iso.human with lit organs and signals,
    iso.panel cut-aways with fine drawings, and a believable room around it (benches, lamps, display stands,
-   instruments); for organs, planets and machines use iso.ellipsoid parts, iso.tube with pulses, glows.
+   instruments only when the story is about them); for organs, planets and machines use iso.ellipsoid parts,
+   iso.tube with pulses, glows.
    A close-up must still be full of detail.
 5. Fill the tall frame: the first and last beats frame the hero centrepiece so it fills the scene area: declare
    `const HERO: Bounds` around the centrepiece alone and use `fitCam(HERO, yaw)` (not the whole board). Other
@@ -145,6 +154,8 @@ Judge the set the way a viewer would. Fail it only for real problems:
 - the set doesn't show what its beat says (judge beats without [SHOT]; [SHOT] beats have a card on top)
 - it doesn't show the story's actual subject (a stand-in or metaphor, like a town for the body), so a viewer
   wouldn't connect the picture with what is being said
+- the subject is small inside a room, museum, lab or on a desk, or shown on a screen or display panel, instead of
+  being the big model itself that fills the frame
 - it looks sparse, abstract or cheap: plain cubes, flat pads, floating icons or game pieces instead of a detailed
   miniature of real things (buildings, people, water, trees), or big empty areas of plain board
 - the wide shot leaves most of the scene area empty (a small model in the middle of a big dark frame)
@@ -205,20 +216,15 @@ def _beats(scenes: list[dict[str, Any]]) -> str:
     return "\n".join(out)
 
 
-# With a set, the story is told in the model, so explainer cards are kept for what only they can show:
-# counts and comparisons first, whole lists next; a set beats a generic card for everything else.
-SHOT_PRIORITY = ["photo", "count", "compare", "timeline", "cards", "person", "layers", "tilt", "steps"]
+# With a set, everything moves like a film: the story is told in the model, and the only cut-aways are real
+# pictures, filmed with a push-in and marks that draw themselves. Flat explainer cards (icons, lists) are dropped;
+# the set shows what they said instead.
 MAX_SHOTS_WITH_SET = 3
 
 
 def fewer_shots(scenes: list[dict[str, Any]], keep: int = MAX_SHOTS_WITH_SET) -> list[dict[str, Any]]:
-    def rank(s: dict[str, Any]) -> tuple[int, int]:
-        kind = s["shot"].get("kind")
-        big_list = kind == "cards" and len(s["shot"].get("items", [])) >= 4
-        return (0 if big_list else 1 + SHOT_PRIORITY.index(kind) if kind in SHOT_PRIORITY else 99, 0)
-    with_shot = sorted((i for i, s in enumerate(scenes) if s.get("shot")), key=lambda i: rank(scenes[i]))
-    drop = set(with_shot[keep:])
-    return [{k: v for k, v in s.items() if k != "shot"} if i in drop else s for i, s in enumerate(scenes)]
+    photos = [i for i, s in enumerate(scenes) if (s.get("shot") or {}).get("kind") == "photo"][:keep]
+    return [s if i in photos or not s.get("shot") else {k: v for k, v in s.items() if k != "shot"} for i, s in enumerate(scenes)]
 
 
 def _name(draft_id: str) -> str:

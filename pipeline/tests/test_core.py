@@ -665,12 +665,27 @@ export const Set: React.FC<WorldProps> = ({ index, into }) => {
         self.assertTrue(any("imports" in p for p in check_code(sneaky, 2)))
         self.assertTrue(any("Math.random" in p for p in check_code(self.GOOD + "const jitter = Math.random();\n", 2)))
 
-    def test_with_a_set_only_the_most_useful_cards_stay(self):
+    def test_with_a_set_only_real_photos_cut_away(self):
         from reelbot.sets import fewer_shots
-        kinds = ["steps", "cards", "count", "person", "tilt", "compare"]
-        scenes = [{"shot": {"kind": k, "items": [{}] * (5 if k == "cards" else 2)}} for k in kinds] + [{"headline": "no shot"}]
+        kinds = ["steps", "photo", "cards", "count", "photo", "compare", "photo", "photo"]
+        scenes = [{"shot": {"kind": k}} for k in kinds] + [{"headline": "no shot"}]
         kept = [s["shot"]["kind"] for s in fewer_shots(scenes) if s.get("shot")]
-        self.assertEqual(sorted(kept), ["cards", "compare", "count"])  # a five-item list, a count, a comparison
+        self.assertEqual(kept, ["photo"] * 3)  # flat cards go; the set shows them, moving
+
+
+class Photos(unittest.TestCase):
+    def test_only_open_licences_and_clean_marks(self):
+        from reelbot.photos import OPEN_LICENSE, _marks
+        for ok in ("Public domain", "CC0", "CC BY 4.0", "CC BY 2.0", "PD-USGov-NASA"):
+            self.assertTrue(OPEN_LICENSE.match(ok), ok)
+        self.assertIsNone(OPEN_LICENSE.match("GFDL"))
+        marks = _marks([{"type": "circle", "points": [[1.4, 0.5]], "r": 0.5, "label": "Vein 3"},
+                        {"type": "arrow", "points": [[0.1, 0.1]]}, {"type": "blob", "points": [[0, 0]]},
+                        {"type": "path", "points": [[0, 0], [0.5, 0.5], [1, 1]], "label": "Route"}])
+        self.assertEqual([m["type"] for m in marks], ["circle", "path"])  # an arrow needs two points
+        self.assertEqual(marks[0]["points"], [[1.0, 0.5]])
+        self.assertEqual(marks[0]["r"], 0.25)
+        self.assertEqual(marks[0]["label"], "Vein")  # no digits on screen
 
     def test_sets_are_off_unless_switched_on(self):
         import os
