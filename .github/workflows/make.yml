@@ -73,3 +73,10 @@ jobs:
       # The daily run makes nothing while a draft is still waiting; a manual run always makes one.
       - run: python -m reelbot make ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }} ${{ (github.event_name == 'schedule' || inputs.daily == 'true') && '--if-free' || '' }}
         working-directory: pipeline
+      # Any failure above (tests, research, render) tells the owner, so a missing reel never goes unnoticed.
+      - name: Tell the owner the run failed
+        if: failure()
+        run: |
+          curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=Today's reel run failed, so no reel was made. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > /dev/null
