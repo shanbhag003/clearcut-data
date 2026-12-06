@@ -48,7 +48,8 @@ to 1 (bottom). Put marks exactly on the things they point at.
   {{"type": "circle", "points": [[x, y]], "r": 0.04-0.2, "label": "1-3 words"}}
   {{"type": "arrow", "points": [[x_from, y_from], [x_to, y_to]], "label": "1-3 words"}}
   {{"type": "path", "points": [[x, y], ... 3-8 points along the thing to trace], "label": "1-3 words"}}
-  Labels are words only, no digits. Keep marks near the focus, so they stay on screen as the camera pushes in.
+  Labels are words only, no digits. Keep marks near the focus and inside the middle of the picture (x 0.15-0.85, y 0.15-0.8), so they stay on
+  screen as the camera pushes in.
 
 Return JSON: {{"beats": [{{"beat": <n>, "pick": <k or null>, "shows": "what the picked picture shows", "focus": [x, y],
 "marks": [...]}}, ...]}}"""
@@ -208,7 +209,7 @@ def resolve(draft_id: str, scenes: list[dict[str, Any]], sources: list[str], log
             c = cands[k]
             shutil.copy(work / f"b{i}_c{k}.jpg", run_dir / f"photo-{i}.jpg")
             shot = {"kind": "photo", "file": f"runs/{draft_id}/photo-{i}.jpg", "w": c["size"][0], "h": c["size"][1],
-                    "credit": f"{c['artist']} · {c['license']} · Wikimedia Commons"[:80],
+                    "credit": f"Photo: {c['artist'][:28]} · {c['license']}",
                     "focus": _pt(b.get("focus")) or [0.5, 0.5], "marks": _marks(b.get("marks"))}
             if scenes[i]["shot"].get("caption"):
                 shot["caption"] = scenes[i]["shot"]["caption"]

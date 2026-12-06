@@ -423,7 +423,38 @@ const MoviePhoto: React.FC<{ shot: Extract<Shot, { kind: "photo" }>; frames: num
   const cy = keep(h / 2 + (fy * h - h / 2) * (0.25 + 0.75 * go), half[1], h - half[1]);
   const fadeIn = interpolate(frame, [0, 8], [0, 1], clamp);
   const ink = colors.accent;
-  const sw = 7 / S; // strokes and labels keep their screen size while the picture grows
+  const sw = 7 / S; // strokes keep their screen size while the picture grows
+  // Labels are placed on the screen, not on the picture: always fully on screen, and on the far side of their
+  // arrow, so a line never runs through the words.
+  const toScreen = (x: number, y: number) => [540 + (x * w - cx) * S, FRAME_H / 2 + (y * h - cy) * S];
+  const chips = (shot.marks ?? []).flatMap((m, k) => {
+    const at = 10 + k * 16;
+    const show = interpolate(frame, [at + 12, at + 22], [0, 1], clamp);
+    if (!m.label || show <= 0) return [];
+    const width = m.label.length * 21 + 32;
+    let [x, y] = toScreen(m.points[m.points.length - 1][0], m.points[m.points.length - 1][1]);
+    let left = true; // the chip starts at x (extends right) or ends at x (extends left)
+    if (m.type === "circle") {
+      const r = (m.r ?? 0.08) * Math.min(w, h) * S * 0.75;
+      [x, y] = toScreen(m.points[0][0], m.points[0][1]);
+      if (x < 0 || x > 1080 || y < 0 || y > FRAME_H) return []; // the circle has left the screen: so does its label
+      left = x + r + width < 1040;
+      x = left ? x + r : x - r;
+      y -= r + 20;
+    } else if (m.type === "arrow") {
+      const [tx, ty] = toScreen(m.points[0][0], m.points[0][1]);
+      const [hx, hy] = toScreen(m.points[1][0], m.points[1][1]);
+      left = hx < tx; // the arrow points left: the words go to the right of its tail, and the other way round
+      x = tx + (left ? 12 : -12);
+      y = hy > ty ? ty - 62 : ty + 12;
+    } else {
+      left = x + width < 1040;
+      x += left ? 14 : -14;
+    }
+    const x0 = Math.min(1040 - width, Math.max(40, left ? x : x - width));
+    const y0 = Math.min(FRAME_H - 270, Math.max(70, y)); // clear of the caption and credit at the bottom
+    return [{ k, x0, y0, show, text: m.label }];
+  });
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: FRAME_TOP, height: FRAME_H, overflow: "hidden", opacity: fadeIn,
       WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 7%, black 90%, transparent 100%)", maskImage: "linear-gradient(180deg, transparent 0%, black 7%, black 90%, transparent 100%)" }}>
@@ -438,14 +469,11 @@ const MoviePhoto: React.FC<{ shot: Extract<Shot, { kind: "photo" }>; frames: num
             const pulse = 1 + 0.04 * Math.sin((frame - at) / 6);
             const P = m.points.map(([x, y]) => [x * w, y * h]);
             let d = "";
-            let tip: number[] = P[P.length - 1];
             if (m.type === "circle") {
               const r = (m.r ?? 0.08) * Math.min(w, h) * pulse;
               const [x, y] = P[0];
               d = `M ${x + r} ${y} A ${r} ${r} 0 1 1 ${x + r - 0.01} ${y - 0.5}`;
-              tip = [x + r * 0.75, y - r * 0.75];
             } else if (m.type === "arrow") {
-              tip = P[0]; // the label sits at the arrow's tail, away from what it points at
               d = "M " + P.map((p) => p.join(" ")).join(" L ");
             } else {
               d = "M " + P.map((p) => p.join(" ")).join(" L ");
@@ -462,19 +490,20 @@ const MoviePhoto: React.FC<{ shot: Extract<Shot, { kind: "photo" }>; frames: num
                   <path d={`M ${ax} ${ay} L ${ax - head * Math.cos(ang - 0.5)} ${ay - head * Math.sin(ang - 0.5)} M ${ax} ${ay} L ${ax - head * Math.cos(ang + 0.5)} ${ay - head * Math.sin(ang + 0.5)}`}
                     stroke={ink} strokeWidth={sw} strokeLinecap="round" fill="none" />
                 ) : null}
-                {m.label && draw > 0.6 ? (
-                  <text x={tip[0] + 14 / S} y={tip[1] - 14 / S} fontFamily={fonts.display} fontWeight={700} fontSize={40 / S} fill={colors.ink}
-                    stroke="rgba(10,12,16,0.85)" strokeWidth={9 / S} paintOrder="stroke" opacity={interpolate(draw, [0.6, 1], [0, 1])}>{m.label}</text>
-                ) : null}
               </g>
             );
           })}
         </svg>
       </div>
+      {chips.map((c) => (
+        <div key={c.k} style={{ position: "absolute", left: c.x0, top: c.y0, opacity: c.show, transform: `translateY(${(1 - c.show) * 10}px)`,
+          background: "rgba(10,12,16,0.86)", border: `2px solid ${ink}`, borderRadius: 10, padding: "6px 14px", whiteSpace: "nowrap",
+          fontFamily: fonts.display, fontWeight: 700, fontSize: 34, color: colors.ink }}>{c.text}</div>
+      ))}
       <div style={{ position: "absolute", left: 40, right: 40, bottom: 56, display: "flex", flexDirection: "column", gap: 6 }}>
         {shot.caption ? <div style={{ alignSelf: "flex-start", background: "rgba(10,12,16,0.82)", borderRadius: 12, padding: "10px 18px", fontFamily: fonts.display,
           fontWeight: 700, fontSize: 36, color: colors.ink }}>{shot.caption}</div> : null}
-        {shot.credit ? <div style={{ alignSelf: "flex-start", fontFamily: fonts.mono, fontSize: 18, letterSpacing: 1, color: colors.ink, opacity: 0.7,
+        {shot.credit ? <div style={{ alignSelf: "flex-start", fontFamily: fonts.mono, fontSize: 20, letterSpacing: 1, color: colors.ink, opacity: 0.75, maxWidth: 1000, whiteSpace: "normal",
           textShadow: "0 2px 6px #000" }}>{shot.credit.toUpperCase()}</div> : null}
       </div>
     </div>
