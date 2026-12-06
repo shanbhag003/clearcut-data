@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Any
 
 import requests
-from PIL import Image
 
 from . import config
 from .llm import LLMUnavailable, look_json
@@ -121,6 +120,8 @@ def _download(url: str, dest: Path) -> tuple[int, int]:
             break
         time.sleep(wait)
     r.raise_for_status()
+    from PIL import Image  # only here: workflows that never fetch photos don't install Pillow
+
     tmp = dest.with_suffix(".part")
     tmp.write_bytes(r.content)
     with Image.open(tmp) as im:

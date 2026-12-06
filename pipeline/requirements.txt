@@ -5,3 +5,4 @@ holidays>=0.60
 kokoro-onnx>=0.4.7
 soundfile>=0.12
 numpy>=1.26
+pillow>=10.0
