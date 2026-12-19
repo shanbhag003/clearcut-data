@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import telegram
+from . import config, telegram
 from .llm import complete_json
 from .topics import sync_topics
 from .recipes import CATALOG
@@ -35,6 +35,9 @@ Return JSON: {{"topics": [{{"id": "kebab-case-id", "recipe": "...", "claim": "qu
 
 
 def propose(n: int = 5) -> list[dict]:
+    if config.DAILY_THEME == "news":  # the daily run finds its own event; weekly myth ideas would only pile up
+        print("Skipped: the daily theme is news. Set DAILY_THEME=myths to get myth ideas again.")
+        return []
     store = get_store()
     state = store.get_json("state.json", {})
     sync_topics(state)

@@ -430,7 +430,8 @@ def _check(r: dict[str, Any], allowed: list[str] | None) -> tuple[dict, list, di
     "story",
     "A science myth told in short beats over one 3D world that stays on screen (Earth, space or the human body), e.g. "
     "'Do black holes suck things in?'. Every beat is checked word for word at its source. "
-    "params: claim (the myth or question, str), optional brief, allowed_domains.",
+    "params: claim (the myth or question, str), optional brief, allowed_domains, style (\"news\" when the claim is about a recent "
+    "news event to explain, not a myth to test).",
 )
 def story(params: dict[str, Any]) -> RecipeResult:
     from .. import visuals

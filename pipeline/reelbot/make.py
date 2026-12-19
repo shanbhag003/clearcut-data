@@ -15,7 +15,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, director, photos, sets, telegram, visuals
+from . import config, director, news, photos, sets, telegram, visuals
 from .caption import build_caption
 from .llm import LLMUnavailable, complete_json
 from .recipes import RecipeResult, run_recipe
@@ -32,6 +32,7 @@ from .writer import Package, default_package, write
 MIN_SCENE_FRAMES = 75
 REVIEW_ROUNDS = 3
 MAX_REVISIONS = 5
+MAX_NEWS_TRIES = 3  # events tried in one run before giving up for the day
 
 
 def pick_topic(state: dict[str, Any], topic_id: str | None) -> dict[str, Any]:
@@ -46,6 +47,23 @@ def pick_topic(state: dict[str, Any], topic_id: str | None) -> dict[str, Any]:
         if t["status"] == "queued" and str(t.get("not_before") or "") <= today:
             return t
     raise SystemExit("No queued topics left. Add some to topics.yaml, /topic in Telegram, or run `ideas`.")
+
+
+def next_topic(state: dict[str, Any], topic_id: str | None, fresh: list[dict[str, Any]] | None) -> tuple[dict[str, Any], list[dict[str, Any]] | None]:
+    """(the topic to make, today's news still in hand). A topic the owner named or queued comes first; otherwise the
+    day's reel explains a fresh news event. The news is searched once a run: if one fails its checks, the next is tried."""
+    try:
+        return pick_topic(state, topic_id), fresh
+    except SystemExit:
+        if topic_id or config.DAILY_THEME != "news":
+            raise
+    if fresh is None:
+        fresh = news.find(state)[:MAX_NEWS_TRIES]
+    if not fresh:
+        raise SystemExit("No news event from the last two days passed the checks, so there's no reel today.")
+    topic, *rest = fresh
+    state["topics"][topic["id"]] = topic
+    return topic, rest
 
 
 def _label(state: dict[str, Any], result: RecipeResult, draft: dict[str, Any] | None) -> str:
@@ -384,8 +402,9 @@ def make(topic_id: str | None = None, notify: bool = True, platforms: tuple[str,
     store = get_store()
     state = store.get_json("state.json", {})
     sync_topics(state)
+    fresh: list[dict[str, Any]] | None = None
     while True:
-        topic = pick_topic(state, topic_id)
+        topic, fresh = next_topic(state, topic_id, fresh)
         print(f"Topic: {topic['id']} — {topic['claim']}")
         number = state.get("counter", 0) + 1
         draft_id = f"h{number:03d}"

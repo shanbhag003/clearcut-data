@@ -37,6 +37,8 @@ def env(name: str, default: str | None = None) -> str | None:
 BRAND = env("BRAND_NAME", "clearcut.data")
 HANDLE = env("BRAND_HANDLE", "@clearcut.data")
 TTS_VOICE = env("TTS_VOICE", "af_heart")
+# What the daily run makes when nothing is queued: "news" explains a fresh world event; "myths" waits for queued topics.
+DAILY_THEME = env("DAILY_THEME", "news")
 # Sonnet is plenty for short narration and uses less of the Pro allowance than Opus.
 CLAUDE_MODEL = env("CLAUDE_MODEL", "sonnet")
 # Sets are long, detailed drawing code: they get the strongest model and more time.

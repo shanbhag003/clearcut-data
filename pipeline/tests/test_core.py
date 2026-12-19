@@ -754,5 +754,38 @@ class NewsStyle(unittest.TestCase):
         self.assertEqual(_tags(["#japan"], NEWS_TAGS), ["#japan", "#worldnews", "#explained"])
 
 
+class DailyNews(unittest.TestCase):
+    def test_only_fresh_new_events_with_sources_that_open(self):
+        import datetime as dt
+        from reelbot.news import usable
+        def event(i, date="2026-12-18", urls=("https://a.com/1", "https://b.org/2")):
+            return {"id": i, "event_date": date, "question": f"Why {i}?", "brief": "It happened.", "sources": list(urls)}
+        events = [event("good"), event("old", "2026-12-10"), event("done"), event("one-site", urls=("https://a.com/1", "https://www.a.com/2")),
+                  event("blocked", urls=("https://a.com/1", "https://blocked.com/2")), event("no-date", "soon"), "junk"]
+        topics, notes = usable(events, {"news-done": {}}, dt.date(2026, 12, 19), loads=lambda u: "blocked" not in u)
+        self.assertEqual([t["id"] for t in topics], ["news-good"])
+        self.assertEqual(topics[0]["params"]["style"], "news")
+        self.assertEqual(len(notes), 5)
+
+    def test_queued_topics_first_then_news_searched_once(self):
+        from unittest import mock
+        from reelbot import make
+        a, b = ({"id": i, "claim": i, "recipe": "story", "status": "queued", "params": {}} for i in ("news-a", "news-b"))
+        with mock.patch.object(make.config, "DAILY_THEME", "news"), mock.patch.object(make.news, "find", return_value=[a, b]) as find:
+            state = {"topics": {"mine": {"id": "mine", "status": "queued"}}}
+            self.assertEqual(make.next_topic(state, None, None)[0]["id"], "mine")
+            find.assert_not_called()
+            state["topics"]["mine"]["status"] = "drafted"
+            topic, rest = make.next_topic(state, None, None)
+            self.assertEqual((topic["id"], len(rest)), ("news-a", 1))
+            topic["status"] = "failed"
+            topic, rest = make.next_topic(state, None, rest)
+            topic["status"] = "failed"
+            self.assertEqual(topic["id"], "news-b")
+            with self.assertRaises(SystemExit):
+                make.next_topic(state, None, rest)
+            find.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
