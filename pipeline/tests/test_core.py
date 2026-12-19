@@ -738,5 +738,21 @@ class Ambience(unittest.TestCase):
         self.assertEqual(ambience(plain, museum), "amb-room")
 
 
+class NewsStyle(unittest.TestCase):
+    def test_news_never_says_myth_but_myths_still_do(self):
+        from reelbot.caption import NEWS_TAGS, _tags
+        from reelbot.recipes.story import _prompt, myth_first
+        news = _prompt("news").format(claim="Why did rates rise?", brief="")
+        self.assertIn("THE NEWS", news)
+        self.assertIn("Return JSON only", news)
+        self.assertNotIn("WHY THE MYTH FAILS", news)
+        self.assertNotIn("{photos}", news)
+        self.assertIn("WHY THE MYTH FAILS", _prompt())
+        scene = {"chapter": "X", "headline": "Loans got *costlier*"}
+        self.assertEqual(myth_first(scene, "news"), {"chapter": "THE NEWS", "headline": "Loans got *costlier*"})
+        self.assertTrue(myth_first(scene)["headline"].startswith("The myth:"))
+        self.assertEqual(_tags(["#japan"], NEWS_TAGS), ["#japan", "#worldnews", "#explained"])
+
+
 if __name__ == "__main__":
     unittest.main()

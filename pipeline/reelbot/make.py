@@ -178,7 +178,7 @@ def produce(
     # Full forms from here on: on screen, in the voice and in the caption.
     scenes = spell_out_scene(scenes)
     if result.world:
-        scenes[0] = myth_first(scenes[0])  # the wording pass may not drop what's being tested
+        scenes[0] = myth_first(scenes[0], result.raw.get("style", ""))  # the wording pass may not drop what's being tested
     scenes = share_last(scenes, share_line(result))
     result.method = [spell_out(x) for x in result.method]
     result.limitations = [spell_out(x) for x in result.limitations]
@@ -209,6 +209,8 @@ def produce(
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
     if result.world:
         storyboard.update(world=result.world, worldData=result.world_data, cover=cover_line(scenes[0]))
+        if result.raw.get("style") == "news":  # the cover asks the question the reel answers
+            storyboard.update(cover=topic["claim"], coverKicker="THE WORLD, EXPLAINED")
     if result.world:  # real pictures the beats asked for, found and annotated now (or dropped)
         scenes = photos.resolve(draft_id, scenes, result.sources, log)
         storyboard["scenes"] = scenes

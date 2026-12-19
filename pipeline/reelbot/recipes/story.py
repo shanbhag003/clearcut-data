@@ -129,9 +129,36 @@ Return JSON only:
  "hashtags": ["#..."]}}"""
 
 
-def _prompt() -> str:
+# A recent event explained (params "style": "news"): the same rules and shots, with its own opening and order.
+NEWS_HEAD = """You write the script of a clear, gripping 50-second reel that explains a recent news event to a curious general
+audience that knows nothing about it.
+Topic: "{claim}"
+{brief}
+Use web search. Prefer the official source of the news and major news outlets; use explainers for the background.
+
+This is news, not a myth: never use the word "myth" and never invent a false belief to knock down. State what happened
+and when, plainly. Take no side, predict nothing, and give no advice on money, health or voting. If sources disagree,
+leave the point out or say who claims it.
+
+The reel is 11-13 short beats, each 3-5 seconds when spoken slowly, one idea per beat, told in this order:
+1. THE NEWS (1 beat): the surprising fact at the heart of it, in words anyone gets. Its chapter is "THE NEWS".
+2. WHAT HAPPENED (2-3 beats): who did what, where and when.
+3. HOW IT WORKS (3-4 beats): the idea needed to understand it, one small step per beat, with an everyday example.
+   Never use a word or idea you haven't explained yet.
+4. WHY NOW (1-3 beats): what caused it.
+5. WHY IT MATTERS (1-2 beats): how it can touch an ordinary person's life, and the answer a viewer can repeat.
+No stamp says MYTH, TRUE or ONLY PARTLY. "share" in the closing is "Send this to a friend who ..." fitting the news.
+"""
+
+
+def _prompt(style: str = "") -> str:
     """The research prompt with the photo library filled in (the rest is filled in by _research)."""
-    return RESEARCH_PROMPT.replace("{photos}", "; ".join(f"{k} ({v})" for k, v in PHOTOS.items()))
+    base = RESEARCH_PROMPT
+    if style == "news":
+        base = NEWS_HEAD + base[base.index("Every beat follows from the one before."):]
+        base = base.replace("true to the verdict", "true to the facts").replace(
+            "(fit the answer: 'still believes it' for a myth, 'doesn't believe it' if it's true)", "(e.g. 'keeps asking about this')")
+    return base.replace("{photos}", "; ".join(f"{k} ({v})" for k, v in PHOTOS.items()))
 
 
 WORLDS = ("EarthGlobe", "Cosmos", "HumanBody", "RealEarth")  # video/src/worlds
@@ -305,8 +332,10 @@ def _share(close: dict[str, Any]) -> str:
     return line if line[-1] in ".!?" else line + "."
 
 
-def myth_first(scene: dict[str, Any]) -> dict[str, Any]:
+def myth_first(scene: dict[str, Any], style: str = "") -> dict[str, Any]:
     """The first thing on screen says what's being tested, whatever the research or the writer called it."""
+    if style == "news":
+        return {**scene, "chapter": "THE NEWS"}
     head = str(scene.get("headline", ""))
     if "myth" not in head.lower():
         head = "The myth: " + head.rstrip(" ?")
@@ -407,11 +436,13 @@ def story(params: dict[str, Any]) -> RecipeResult:
     from .. import visuals
 
     topic = params["claim"]
+    style = str(params.get("style") or "")
+    prompt = _prompt(style)
     allowed = params.get("allowed_domains")
     # Only these sites count for this topic: say so up front, or every beat quoted elsewhere is thrown away.
     sites = (" Quote ONLY pages on these sites (and their subdomains): " + ", ".join(allowed) + ". Any other site is rejected.") if allowed else ""
     if not params.get("research"):
-        params["research"] = _research(topic, (params.get("brief", "") + sites).strip(), _prompt())  # saved with the topic
+        params["research"] = _research(topic, (params.get("brief", "") + sites).strip(), prompt)  # saved with the topic
     r = params["research"]
     facts, checks, calcs, values, beats, beat_checks = _check(r, allowed)
     failed = [c for c in checks + beat_checks if not c["ok"]]
@@ -424,7 +455,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
             fix += f" Only {len(beats)} beats held up, which leaves holes in the story: write 11-13 beats, each on a page you can quote exactly."
         if gaps:
             fix += " A child couldn't follow the story. Fix these: " + "; ".join(gaps)
-        retry = _research(topic, (params.get("brief", "") + sites + " " + fix).strip(), _prompt())
+        retry = _research(topic, (params.get("brief", "") + sites + " " + fix).strip(), prompt)
         params["research_retried"] = True
         again = _check(retry, allowed)
         again_gaps = _clarity(topic, again[4])
@@ -455,16 +486,16 @@ def story(params: dict[str, Any]) -> RecipeResult:
             scene["stat"] = {"value": round(values[st["ref"]], int(st.get("decimals") or 0)), "decimals": int(st.get("decimals") or 0),
                              "prefix": str(st.get("prefix") or ""), "suffix": str(st.get("suffix") or ""), "label": str(st.get("label", "")).upper()}
         scenes.append(scene)
-    scenes[0] = myth_first(scenes[0])
+    scenes[0] = myth_first(scenes[0], style)
     _tidy_world(scenes)
     close = r.get("closing") or {}
     # The closing beat flies back to the opening shot, so the reel loops seamlessly.
     last_world = {k: v for k, v in scenes[0]["world"].items() if k != "callout"}
-    share = _share(close) or SHARE_MYTH
+    share = _share(close) or (SHARE_OTHER if style == "news" else SHARE_MYTH)
     ending = " ".join(x for x in (_pass_on(close, str(_caveat(r.get("one_liner")) or "")), share, "Or comment below.") if x)
-    scenes.append({"type": "beat", "chapter": "PASS IT ON", "tag": "NEXT", "headline": "Follow for more *science myths*",
+    scenes.append({"type": "beat", "chapter": "PASS IT ON", "tag": "NEXT", "headline": "Follow for *the world, explained*" if style == "news" else "Follow for more *science myths*",
                    "narration": ending,
-                   "card": {"question": str(close.get("question") or "Which myth should we test next?"),
+                   "card": {"question": str(close.get("question") or ("What should we explain next?" if style == "news" else "Which myth should we test next?")),
                             "options": [str(o) for o in (close.get("options") or [])][:3], "follow": f"FOLLOW {config.HANDLE.upper()}"},
                    "world": last_world})
 
@@ -496,7 +527,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
         verdict="EXPLAINED",
         confidence="",
         summary=one_liner,
-        hashtags=[h for h in r.get("hashtags", []) if isinstance(h, str)][:4] or ["#science", "#mythbusting"],
+        hashtags=[h for h in r.get("hashtags", []) if isinstance(h, str)][:4] or (["#explained"] if style == "news" else ["#science", "#mythbusting"]),
         key_numbers=([one_liner] if one_liner else []) + [f"{s['label'].capitalize()}: {s['prefix']}{s['value']:.{s['decimals']}f}{s['suffix']}" for s in stats],
         method=[f"{v['label']}: {_fmt(values[k])} {v.get('unit', '')} ({urlparse(v['url']).netloc.removeprefix('www.')})".replace("  ", " ") for k, v in facts.items()]
         + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]
@@ -511,5 +542,5 @@ def story(params: dict[str, Any]) -> RecipeResult:
         world_data=world_data,
         subject=str(r.get("subject") or "").strip(),
         share=share,
-        raw={"research": r, "values": values, "checks": all_checks, "clarity_gaps": gaps},
+        raw={"style": style, "research": r, "values": values, "checks": all_checks, "clarity_gaps": gaps},
     )

@@ -170,6 +170,8 @@ export type Storyboard = {
   ambience?: string;
   /** The cover's line: the myth as one plain sentence (story reels). */
   cover?: string;
+  /** The small line above it; "MYTH OR FACT?" unless set. */
+  coverKicker?: string;
   /** A shared world to draw if `world` is a set written for this reel and it fails. */
   worldFallback?: string;
   /** Play the synthesised sound effects in public/sfx/. */

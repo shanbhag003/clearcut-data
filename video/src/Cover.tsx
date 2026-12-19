@@ -19,7 +19,7 @@ const coverBeat = (beats: BeatScene[]) => {
 };
 
 /** The reel's cover on the profile grid: the reel's own world, big, with the myth under it and a reason to tap. */
-export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world, worldData, worldFallback, cover }) => {
+export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world, worldData, worldFallback, cover, coverKicker }) => {
   if (hasWorld(world, worldFallback)) {
     const beats = scenes as BeatScene[];
     const at = coverBeat(beats);
@@ -41,7 +41,7 @@ export const Cover: React.FC<Storyboard> = ({ brand, label, scenes, theme, world
           <span>{brand}</span>
         </div>
         <div style={{ position: "absolute", left: SAFE.side, right: SAFE.side, top: 1190, display: "flex", flexDirection: "column", gap: 22 }}>
-          <Mono size={32} color={colors.accent} style={{ letterSpacing: 4 }}>MYTH OR FACT? · {label}</Mono>
+          <Mono size={32} color={colors.accent} style={{ letterSpacing: 4 }}>{coverKicker ?? "MYTH OR FACT?"} · {label}</Mono>
           <Headline text={myth} size={size} maxLines={4} still />
         </div>
       </AbsoluteFill>

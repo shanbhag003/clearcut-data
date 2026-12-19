@@ -62,7 +62,8 @@ def _valid_order(order: Any, scenes: list[dict[str, Any]]) -> list[int] | None:
 def default_package(topic: dict[str, Any], result: RecipeResult) -> Package:
     claim = topic["claim"]
     if result.subject:  # keyword first, even if the writer never runs
-        claim = f"{result.subject} myth: {claim[0].lower()}{claim[1:]}"
+        kind = "explained" if (result.raw or {}).get("style") == "news" else "myth"
+        claim = f"{result.subject} {kind}: {claim[0].lower()}{claim[1:]}"
     return Package(opening=claim, hashtags=result.hashtags[:5])
 
 

@@ -32,7 +32,7 @@ import type { WorldProps } from "../worlds";
 export const SETS: Record<string, React.FC<WorldProps>> = {};
 '''
 
-SET_PROMPT = """You are the production designer for clearcut.data, a science-myths channel of vertical 9:16 reels. Build the
+SET_PROMPT = """You are the production designer for clearcut.data, an explainer channel of vertical 9:16 reels. Build the
 ONE detailed 3D set this reel happens in, as a Remotion component, using the isometric kit below.
 
 THE STANDARD (a top channel we're matching): the whole reel happens on one beautifully detailed model of THE
@@ -83,6 +83,9 @@ DESIGN IT
      shows EarthBackdrop. Never show the planet on a beat about the sink.
    - space: iso.planet gives the Sun, the Moon and the planets with their real looks; never
      build a planet from rounded shapes. Put them over a dark table or in orbit rings, with the action around them.
+   - money, banks, loans and prices: the real places and things: a grand central bank building cut open to its vault,
+     coins and notes moving along paths to houses, shops and a market that light up or go quiet. EarthBackdrop on the
+     beats about countries, with pins on them. Never arrows or bars floating on their own.
    - everyday things (water draining, a cup, a sink, a kitchen): the real objects, built in detail, at the scale
      where the story happens, next to the big picture if the story compares the two.
    Use real places, organs, planets and machines; a metaphor only if the subject itself can never be shown (time).

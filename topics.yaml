@@ -149,3 +149,23 @@
   recipe: weather_days
   claim: Do Mondays in Mumbai get more rain?
   params: { city: Mumbai, country: IN, group: monday }
+
+- id: rates-rise-europe-japan-dec-2026
+  recipe: story
+  claim: Why did loans just get costlier in Europe and Japan?
+  params:
+    claim: Why did loans just get costlier in Europe and Japan?
+    style: news
+    set: true
+    world: RealEarth
+    brief: >-
+      On 17 December 2026 the European Central Bank raised its deposit rate to 2.75 percent, and on 18 December 2026
+      the Bank of Japan raised its rate to 1.5 percent, the highest in 31 years. Explain what a central bank is (the
+      bank that other banks use), how a higher rate makes loans costlier, and how costlier loans make people borrow and
+      spend less so prices rise more slowly. Why now: costly energy is pushing up prices in Europe. One surprise beat:
+      a higher rate usually lifts a country's money, but Japan's yen barely moved. Close by asking whether people would
+      rather have cheap loans or cheap groceries. Picture: a big bank with money flowing out to homes and shops, and
+      the flow slowing as the rate rises. Only explain; give no money advice and no forecasts. Verify every figure.
+      Pages known to load: rte.ie/news/business/2026/1217/1603160-ecb-interest-rates/ and
+      euperspectives.eu/2026/12/higher-prices-dearer-loans-ecb-raises-key-rate-to-2-75-per-cent/ and the explainers on
+      ecb.europa.eu and bankofengland.co.uk. upi.com, investing.com and bloomberg.com block our checker.
