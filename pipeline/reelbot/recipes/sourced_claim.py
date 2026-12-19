@@ -238,6 +238,8 @@ def verify_quote(url: str, quote: str) -> tuple[bool, str]:
 
 
 def _fmt(value: float) -> str:
+    if 1 <= abs(value) < 10 and round(value, 2) == value and round(value, 1) != value:
+        return f"{value:.2f}"  # a rate of 2.75 is not 2.8
     return f"{value:,.0f}" if abs(value) >= 100 else f"{value:.1f}" if abs(value) >= 1 else f"{value:.2g}"
 
 

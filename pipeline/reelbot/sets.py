@@ -81,11 +81,13 @@ DESIGN IT
      human-scale beats and fade it out while the Earth is shown. Decide beat by beat from the words: a beat that
      talks about the sink (or the house, the field...) shows that model, a beat about the planet, storms or winds
      shows EarthBackdrop. Never show the planet on a beat about the sink.
+     A beat about a country or city always gets a pin on it (pins: [{{ lat, lon, label, sub }}], label = the place's
+     name) and zoom 2.2 to 3 for a country, 1.5 to 2 for a continent, so a viewer sees at once where it is.
    - space: iso.planet gives the Sun, the Moon and the planets with their real looks; never
      build a planet from rounded shapes. Put them over a dark table or in orbit rings, with the action around them.
    - money, banks, loans and prices: the real places and things: a grand central bank building cut open to its vault,
      coins and notes moving along paths to houses, shops and a market that light up or go quiet. EarthBackdrop on the
-     beats about countries, with pins on them. Never arrows or bars floating on their own.
+     beats about countries. Never arrows or bars floating on their own.
    - everyday things (water draining, a cup, a sink, a kitchen): the real objects, built in detail, at the scale
      where the story happens, next to the big picture if the story compares the two.
    Use real places, organs, planets and machines; a metaphor only if the subject itself can never be shown (time).

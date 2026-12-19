@@ -203,6 +203,8 @@ export const RealEarth: React.FC<WorldProps> = ({ beats, index, into, frame }) =
   const ref = useRef<HTMLCanvasElement>(null);
   const prev = (index > 0 ? beats[index - 1]?.world : { ...beats[0]?.world, zoom: 0.85 }) ?? {};
   const next = beats[index]?.world ?? {};
+  // A beat about a marked place has to show it: thin clouds there, unless the view asks for its own.
+  const sky = (w: Record<string, any>) => n(w, "clouds", w.pins?.length && !w.storms?.length ? 0.2 : 0.75);
   const p = ease(interpolate(into, [0, index === 0 ? 50 : 36], [0, 1], clamp));
   const mixN = (k: string, d: number) => n(prev, k, d) + (n(next, k, d) - n(prev, k, d)) * p;
   // the shorter way round the planet
@@ -213,7 +215,7 @@ export const RealEarth: React.FC<WorldProps> = ({ beats, index, into, frame }) =
     lon: n(prev, "lon", 0) + dLon * p - frame * 0.05 * spin - Math.sin(frame / 120) * 1.5,
     lat: mixN("lat", 15),
     zoom: mixN("zoom", 1),
-    clouds: mixN("clouds", 0.75),
+    clouds: sky(prev) + (sky(next) - sky(prev)) * p,
     night: mixN("night", 0),
     frame,
     storms: [

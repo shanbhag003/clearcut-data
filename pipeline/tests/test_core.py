@@ -754,6 +754,12 @@ class NewsStyle(unittest.TestCase):
         self.assertEqual(_tags(["#japan"], NEWS_TAGS), ["#japan", "#worldnews", "#explained"])
 
 
+class NumberFormat(unittest.TestCase):
+    def test_a_rate_is_not_rounded_away(self):
+        from reelbot.recipes.sourced_claim import _fmt
+        self.assertEqual([_fmt(v) for v in (2.75, 1.5, 4.0, 3.14159, 37.26, 1200)], ["2.75", "1.5", "4.0", "3.1", "37.3", "1,200"])
+
+
 class DailyNews(unittest.TestCase):
     def test_only_fresh_new_events_with_sources_that_open(self):
         import datetime as dt
