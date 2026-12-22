@@ -760,6 +760,24 @@ class NumberFormat(unittest.TestCase):
         self.assertEqual([_fmt(v) for v in (2.75, 1.5, 4.0, 3.14159, 37.26, 1200)], ["2.75", "1.5", "4.0", "3.1", "37.3", "1,200"])
 
 
+class CompanyStyle(unittest.TestCase):
+    def test_company_reels_explain_and_never_advise(self):
+        from reelbot.caption import NOT_ADVICE, build_caption
+        from reelbot.recipes import RecipeResult
+        from reelbot.recipes.story import _prompt, myth_first
+        from reelbot.writer import Package
+        p = _prompt("company").format(claim="What does Integris Medtech do?", brief="")
+        self.assertIn("THE COMPANY", p)
+        self.assertIn("Never say or hint whether to buy", p)
+        self.assertNotIn("WHY THE MYTH FAILS", p)
+        self.assertEqual(myth_first({"headline": "Tiny *stents*"}, "company")["chapter"], "THE COMPANY")
+        r = RecipeResult(scenes=[], facts={}, sources=[], verdict="EXPLAINED", confidence="", summary="x", raw={"style": "company"})
+        cap = build_caption(r, Package(opening="Integris Medtech explained: who makes your heart stents?", hashtags=["#healthcare"]), "EXPLAINED #046")
+        self.assertIn(NOT_ADVICE, cap)
+        self.assertTrue(cap.rstrip().endswith("#healthcare #ipo #nse"))
+        self.assertNotIn("mythbusting", cap)
+
+
 class DailyNews(unittest.TestCase):
     def test_only_fresh_new_events_with_sources_that_open(self):
         import datetime as dt

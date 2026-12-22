@@ -227,8 +227,9 @@ def produce(
     storyboard = {"id": draft_id, "label": label, "brand": config.BRAND, "theme": result.theme, "sfx": True, "scenes": scenes}
     if result.world:
         storyboard.update(world=result.world, worldData=result.world_data, cover=cover_line(scenes[0]))
-        if result.raw.get("style") == "news":  # the cover asks the question the reel answers
-            storyboard.update(cover=topic["claim"], coverKicker="THE WORLD, EXPLAINED")
+        kicker = {"news": "THE WORLD, EXPLAINED", "company": "COMPANIES, EXPLAINED"}.get(result.raw.get("style", ""))
+        if kicker:  # the cover asks the question the reel answers
+            storyboard.update(cover=topic["claim"], coverKicker=kicker)
     if result.world:  # real pictures the beats asked for, found and annotated now (or dropped)
         scenes = photos.resolve(draft_id, scenes, result.sources, log)
         storyboard["scenes"] = scenes

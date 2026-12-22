@@ -21,6 +21,10 @@ TAGLINE = "Myths of the universe, tested with science."
 NICHE_TAGS = ["#science", "#mythbusting"]
 NEWS_TAGLINE = "The world, explained in plain words."
 NEWS_TAGS = ["#worldnews", "#explained"]
+COMPANY_TAGLINE = "Companies, explained in plain words."
+COMPANY_TAGS = ["#ipo", "#nse"]
+# Company reels explain; they never advise. Said plainly on every one.
+NOT_ADVICE = "📚 For learning only, not investment advice. We don't say whether to buy, sell or apply, and we're not registered with SEBI."
 VERDICT_MARK = {"TRUE": "✅", "MOSTLY TRUE": "✅", "MYTH": "❌", "INCONCLUSIVE": "🤔", "TRADE-OFF": "⚖️", "EXPLAINED": "📘"}
 
 
@@ -57,7 +61,9 @@ def build_caption(result: RecipeResult, package: Package, label: str, full_links
     limit = YOUTUBE_LIMIT if full_links else INSTAGRAM_LIMIT
     method = [_FORMULA.sub(r"\1: \2 (calculated)", m) for m in result.method]
     limits = list(result.limitations)
-    news = (result.raw or {}).get("style") == "news"
+    style = (result.raw or {}).get("style")
+    news, company = style == "news", style == "company"
+    tagline, tags = (COMPANY_TAGLINE, COMPANY_TAGS) if company else (NEWS_TAGLINE, NEWS_TAGS) if news else (TAGLINE, NICHE_TAGS)
 
     def section(title: str, lines: list[str]) -> str:
         return title + "\n" + "\n".join(f"→ {line}" for line in lines) if lines else ""
@@ -66,12 +72,13 @@ def build_caption(result: RecipeResult, package: Package, label: str, full_links
         parts = [
             package.opening,
             "\n".join([verdict_line(result.verdict, result.confidence), *result.key_numbers]),
+            NOT_ADVICE if company else "",
             section("How we checked", method),
             section("Limits", limits),
             _sources(result.sources, full_links),
             "All numbers are computed from the data, not by AI. AI voiceover. Sound effects: ElevenLabs.\nSpot a mistake? Tell us in the comments 👇",
-            f"{NEWS_TAGLINE if news else TAGLINE}\n{label} · {config.BRAND}",
-            " ".join(_tags(package.hashtags, NEWS_TAGS if news else NICHE_TAGS)),
+            f"{tagline}\n{label} · {config.BRAND}",
+            " ".join(_tags(package.hashtags, tags)),
         ]
         return "\n\n".join(p for p in parts if p)
 

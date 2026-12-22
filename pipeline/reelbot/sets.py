@@ -88,6 +88,8 @@ DESIGN IT
    - money, banks, loans and prices: the real places and things: a grand central bank building cut open to its vault,
      coins and notes moving along paths to houses, shops and a market that light up or go quiet. EarthBackdrop on the
      beats about countries. Never arrows or bars floating on their own.
+   - a company: the product itself, big and detailed (a stent inside an artery, a shipping container, a paper roll),
+     and the place it's made, cut open; sales and profit as real stacks of coins or notes growing, never floating bars.
    - everyday things (water draining, a cup, a sink, a kitchen): the real objects, built in detail, at the scale
      where the story happens, next to the big picture if the story compares the two.
    Use real places, organs, planets and machines; a metaphor only if the subject itself can never be shown (time).

@@ -151,11 +151,43 @@ No stamp says MYTH, TRUE or ONLY PARTLY. "share" in the closing is "Send this to
 """
 
 
+# A company that just listed on the stock market, explained from its own published financials (params "style": "company").
+COMPANY_HEAD = """You write the script of a clear, gripping 50-second reel that explains a company that has just listed its shares
+on India's National Stock Exchange, to a curious general audience that has never heard of it.
+Topic: "{claim}"
+{brief}
+Use web search. Take every figure from the company's offer document as reported on the pages you quote, and use the
+company's own words for what it does and for its risks.
+
+This is for learning, not investing. Never say or hint whether to buy, sell, hold or apply; never mention the share
+price, listing gains, grey market premium, subscription numbers, valuation verdicts or forecasts; never call the
+company good, bad, cheap or costly. Explain what it is, how it earns money, and what its own numbers say, and give its
+strengths and its own stated risks equal weight. Write money in crore rupees, said as "crore rupees".
+
+The reel is 11-13 short beats, each 3-5 seconds when spoken slowly, one idea per beat, told in this order:
+1. THE COMPANY (1 beat): a surprising, plain fact about what it makes or does. Its chapter is "THE COMPANY".
+2. WHAT IT DOES (2-3 beats): the real product, who uses it, where it is made, explained with an everyday example.
+3. HOW IT EARNS (2 beats): where its money comes from.
+4. THE NUMBERS (3-4 beats): sales and profit over the years in the documents, one number per beat, and anything
+   unusual about them (a one-time gain, a loss year, debt) stated plainly.
+5. WHY IT LISTED (1-2 beats): what the money raised will be used for, and who sold shares.
+6. WHAT TO WATCH (1 beat): one risk the company itself lists.
+No stamp says MYTH, TRUE or ONLY PARTLY, and no "pop" words. "share" in the closing is "Send this to a friend who ..."
+that fits, e.g. "applies for every IPO".
+"""
+EXPLAINERS = {"news": NEWS_HEAD, "company": COMPANY_HEAD}
+FIRST_CHAPTER = {"news": "THE NEWS", "company": "THE COMPANY"}
+CLOSING = {  # headline, default question, default hashtags
+    "news": ("Follow for *the world, explained*", "What should we explain next?", ["#explained"]),
+    "company": ("Follow for *companies, explained*", "Which company should we explain next?", ["#ipo", "#businessexplained"]),
+}
+
+
 def _prompt(style: str = "") -> str:
     """The research prompt with the photo library filled in (the rest is filled in by _research)."""
     base = RESEARCH_PROMPT
-    if style == "news":
-        base = NEWS_HEAD + base[base.index("Every beat follows from the one before."):]
+    if style in EXPLAINERS:
+        base = EXPLAINERS[style] + base[base.index("Every beat follows from the one before."):]
         base = base.replace("true to the verdict", "true to the facts").replace(
             "(fit the answer: 'still believes it' for a myth, 'doesn't believe it' if it's true)", "(e.g. 'keeps asking about this')")
     return base.replace("{photos}", "; ".join(f"{k} ({v})" for k, v in PHOTOS.items()))
@@ -334,8 +366,8 @@ def _share(close: dict[str, Any]) -> str:
 
 def myth_first(scene: dict[str, Any], style: str = "") -> dict[str, Any]:
     """The first thing on screen says what's being tested, whatever the research or the writer called it."""
-    if style == "news":
-        return {**scene, "chapter": "THE NEWS"}
+    if style in FIRST_CHAPTER:
+        return {**scene, "chapter": FIRST_CHAPTER[style]}
     head = str(scene.get("headline", ""))
     if "myth" not in head.lower():
         head = "The myth: " + head.rstrip(" ?")
@@ -430,7 +462,7 @@ def _check(r: dict[str, Any], allowed: list[str] | None) -> tuple[dict, list, di
     "story",
     "A science myth told in short beats over one 3D world that stays on screen (Earth, space or the human body), e.g. "
     "'Do black holes suck things in?'. Every beat is checked word for word at its source. "
-    "params: claim (the myth or question, str), optional brief, allowed_domains, style (\"news\" when the claim is about a recent "
+    "params: claim (the myth or question, str), optional brief, allowed_domains, style (\"company\" for a newly listed company, \"news\" when the claim is about a recent "
     "news event to explain, not a myth to test).",
 )
 def story(params: dict[str, Any]) -> RecipeResult:
@@ -492,11 +524,11 @@ def story(params: dict[str, Any]) -> RecipeResult:
     close = r.get("closing") or {}
     # The closing beat flies back to the opening shot, so the reel loops seamlessly.
     last_world = {k: v for k, v in scenes[0]["world"].items() if k != "callout"}
-    share = _share(close) or (SHARE_OTHER if style == "news" else SHARE_MYTH)
+    share = _share(close) or (SHARE_OTHER if style in CLOSING else SHARE_MYTH)
     ending = " ".join(x for x in (_pass_on(close, str(_caveat(r.get("one_liner")) or "")), share, "Or comment below.") if x)
-    scenes.append({"type": "beat", "chapter": "PASS IT ON", "tag": "NEXT", "headline": "Follow for *the world, explained*" if style == "news" else "Follow for more *science myths*",
+    scenes.append({"type": "beat", "chapter": "PASS IT ON", "tag": "NEXT", "headline": CLOSING[style][0] if style in CLOSING else "Follow for more *science myths*",
                    "narration": ending,
-                   "card": {"question": str(close.get("question") or ("What should we explain next?" if style == "news" else "Which myth should we test next?")),
+                   "card": {"question": str(close.get("question") or (CLOSING[style][1] if style in CLOSING else "Which myth should we test next?")),
                             "options": [str(o) for o in (close.get("options") or [])][:3], "follow": f"FOLLOW {config.HANDLE.upper()}"},
                    "world": last_world})
 
@@ -528,7 +560,7 @@ def story(params: dict[str, Any]) -> RecipeResult:
         verdict="EXPLAINED",
         confidence="",
         summary=one_liner,
-        hashtags=[h for h in r.get("hashtags", []) if isinstance(h, str)][:4] or (["#explained"] if style == "news" else ["#science", "#mythbusting"]),
+        hashtags=[h for h in r.get("hashtags", []) if isinstance(h, str)][:4] or (CLOSING[style][2] if style in CLOSING else ["#science", "#mythbusting"]),
         key_numbers=([one_liner] if one_liner else []) + [f"{s['label'].capitalize()}: {s['prefix']}{s['value']:.{s['decimals']}f}{s['suffix']}" for s in stats],
         method=[f"{v['label']}: {_fmt(values[k])} {v.get('unit', '')} ({urlparse(v['url']).netloc.removeprefix('www.')})".replace("  ", " ") for k, v in facts.items()]
         + [f"{c['label']} = {c['formula']} → {_fmt(values[k])} {c.get('unit', '')}".rstrip() for k, c in calcs.items()]

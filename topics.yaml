@@ -169,3 +169,25 @@
       Pages known to load: rte.ie/news/business/2026/1217/1603160-ecb-interest-rates/ and
       euperspectives.eu/2026/12/higher-prices-dearer-loans-ecb-raises-key-rate-to-2-75-per-cent/ and the explainers on
       ecb.europa.eu and bankofengland.co.uk. upi.com, investing.com and bloomberg.com block our checker.
+
+- id: company-integris-medtech
+  recipe: story
+  claim: "Integris Medtech: the Indian company behind heart stents, explained"
+  params:
+    claim: "Integris Medtech: the Indian company behind heart stents, explained"
+    style: company
+    set: true
+    world: HumanBody
+    brief: >-
+      Integris Medtech listed on the National Stock Exchange on 11 December 2026. It makes cardiovascular devices
+      (drug-eluting stents, balloons) and lab and diagnostic products. Explain what a stent is and does inside a heart
+      artery, how the company earns money, its revenue from operations and profit for financial years 2024, 2025 and
+      2026, the one-time exceptional gain inside the 2026 profit, its debt and what the fresh money from the IPO is for,
+      and one risk the company lists. Picture: a tiny mesh tube opening inside a blocked heart artery, and the factory
+      where it is made. Explain only: no share price, listing gain, subscription numbers or any hint to buy or sell.
+      Pages known to load with its figures: https://www.chittorgarh.com/ipo/integris-medtech-ipo/2774/ ,
+      https://insights.dsij.in/mr/dsijarticledetail/integris-medtech-ipo-debt-reduction-business-expansion-and-earnings-risks-60812 ,
+      https://groww.in/blog/integris-medtech-shares-list-at-1-point-5-percent-premium-on-nse ,
+      https://www.bajajbroking.in/blog/integris-medtech-ipo ,
+      https://ticker.finology.in/discover/market-update/integris-medtech-ipo-analysis . business-standard.com blocks our
+      checker, and the SEBI prospectus is a PDF it can't read.
