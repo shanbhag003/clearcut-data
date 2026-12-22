@@ -178,6 +178,16 @@
     style: company
     set: true
     world: HumanBody
+
+# The remake (22 Dec): a fresh id, so the research is done again with the shorter, IPO-first script.
+- id: ipo-integris-medtech
+  recipe: story
+  claim: "Integris Medtech IPO: the Indian company behind heart stents, explained"
+  params:
+    claim: "Integris Medtech IPO: the Indian company behind heart stents, explained"
+    style: company
+    set: true
+    world: Studio
     brief: >-
       Integris Medtech listed on the National Stock Exchange on 11 December 2026. It makes cardiovascular devices
       (drug-eluting stents, balloons) and lab and diagnostic products. Explain what a stent is and does inside a heart

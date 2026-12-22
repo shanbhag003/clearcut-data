@@ -5,6 +5,7 @@ import { Cosmos } from "./Cosmos";
 import { EarthGlobe } from "./EarthGlobe";
 import { HumanBody } from "./HumanBody";
 import { RealEarth } from "./RealEarth";
+import { Studio } from "./Studio";
 
 export type WorldProps = {
   beats: BeatScene[];
@@ -17,4 +18,4 @@ export type WorldProps = {
   data: Record<string, any>;
 };
 
-export const WORLDS: Record<string, React.FC<WorldProps>> = { EarthGlobe, Cosmos, HumanBody, RealEarth };
+export const WORLDS: Record<string, React.FC<WorldProps>> = { EarthGlobe, Cosmos, HumanBody, RealEarth, Studio };

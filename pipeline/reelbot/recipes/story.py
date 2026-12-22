@@ -74,6 +74,8 @@ headline in it.
   blood | skin), flow 0-1 (blood moving), lens 0 or 1 (a microscope lens opens over the body; set one of these to show what's in
   it: red 1 for red blood cells, bacteria 1, neurons 1, or red and bacteria together to compare them), callout {{"label": "...", "sub": "2-4 words"}}.
 
+- "Studio" (a plain dark backdrop, for companies and money, where the shots tell the story: give every beat a shot
+  or a stat). No fields.
 Make it feel like a motion-graphics explainer, not one camera move: something new must happen on every beat.
 Every beat moves the world. At least 5 beats also set "shot", an explainer that takes over the middle of the screen
 while the world dims behind: never two world-only beats in a row after the opening, never the same shot kind twice
@@ -164,11 +166,13 @@ price, listing gains, grey market premium, subscription numbers, valuation verdi
 company good, bad, cheap or costly. Explain what it is, how it earns money, and what its own numbers say, and give its
 strengths and its own stated risks equal weight. Write money in crore rupees, said as "crore rupees".
 
-The reel is 11-13 short beats, each 3-5 seconds when spoken slowly, one idea per beat, told in this order:
-1. THE COMPANY (1 beat): a surprising, plain fact about what it makes or does. Its chapter is "THE COMPANY".
+The reel is 10-12 short beats, each 3-5 seconds when spoken slowly, one idea per beat, at most one number per beat.
+Say money rounded to whole crore ("2,579 crore rupees", not "2,578.60 crore"). Told in this order:
+1. NEW IPO (1 beat): say plainly that this company has just listed on India's stock market (its IPO), and one
+   surprising, plain fact about what it makes or does. Its chapter is "NEW IPO".
 2. WHAT IT DOES (2-3 beats): the real product, who uses it, where it is made, explained with an everyday example.
 3. HOW IT EARNS (2 beats): where its money comes from.
-4. THE NUMBERS (3-4 beats): sales and profit over the years in the documents, one number per beat, and anything
+4. THE NUMBERS (2-3 beats): sales and profit over the years in the documents, one number per beat, and anything
    unusual about them (a one-time gain, a loss year, debt) stated plainly.
 5. WHY IT LISTED (1-2 beats): what the money raised will be used for, and who sold shares.
 6. WHAT TO WATCH (1 beat): one risk the company itself lists.
@@ -176,7 +180,7 @@ No stamp says MYTH, TRUE or ONLY PARTLY, and no "pop" words. "share" in the clos
 that fits, e.g. "applies for every IPO".
 """
 EXPLAINERS = {"news": NEWS_HEAD, "company": COMPANY_HEAD}
-FIRST_CHAPTER = {"news": "THE NEWS", "company": "THE COMPANY"}
+FIRST_CHAPTER = {"news": "THE NEWS", "company": "NEW IPO"}
 CLOSING = {  # headline, default question, default hashtags
     "news": ("Follow for *the world, explained*", "What should we explain next?", ["#explained"]),
     "company": ("Follow for *companies, explained*", "Which company should we explain next?", ["#ipo", "#businessexplained"]),
@@ -193,7 +197,7 @@ def _prompt(style: str = "") -> str:
     return base.replace("{photos}", "; ".join(f"{k} ({v})" for k, v in PHOTOS.items()))
 
 
-WORLDS = ("EarthGlobe", "Cosmos", "HumanBody", "RealEarth")  # video/src/worlds
+WORLDS = ("EarthGlobe", "Cosmos", "HumanBody", "RealEarth", "Studio")  # video/src/worlds
 MIN_BEATS = 10  # fewer verified beats than this leaves gaps in the story: research again
 CLARITY_PROMPT = """You check a short science video's script for one thing: could a curious 10-year-old follow it, watching
 once? Topic: "{topic}"
@@ -519,6 +523,9 @@ def story(params: dict[str, Any]) -> RecipeResult:
             scene["stat"] = {"value": round(values[st["ref"]], int(st.get("decimals") or 0)), "decimals": int(st.get("decimals") or 0),
                              "prefix": str(st.get("prefix") or ""), "suffix": str(st.get("suffix") or ""), "label": str(st.get("label", "")).upper()}
         scenes.append(scene)
+    for s in scenes:  # "25.0 percent" is said "25 percent"
+        for k in ("narration", "headline"):
+            s[k] = re.sub(r"(?<![\d.])(\d+)\.0(?![\d.])", r"\1", str(s.get(k) or ""))
     scenes[0] = myth_first(scenes[0], style)
     _tidy_world(scenes)
     close = r.get("closing") or {}

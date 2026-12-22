@@ -173,9 +173,10 @@ Judge the set the way a viewer would. Fail it only for real problems:
 
 Then check EVERY beat on its own, one by one: say what you actually see in its frame, and whether it shows what that
 beat's words (and its plan line) are about. A beat whose picture is about something else does not match, even if the
-picture is nice. ([SHOT] beats have a card on top: say "card" and they match.)
+picture is nice. A beat that shows the right subject with one small detail missing (a label, a map pin, one item of a
+list) is "partly": name the missing detail in "fix", but don't fail the set for it. ([SHOT] beats have a card on top: say "card" and they match.)
 
-Return JSON: {{"beats": [{{"beat": 0, "shows": "what is in the frame, in a few words", "matches": true|false,
+Return JSON: {{"beats": [{{"beat": 0, "shows": "what is in the frame, in a few words", "matches": true|"partly"|false,
 "fix": "if it doesn't match: what this beat must show"}}, ... one per frame],
 "pass": true|false, "problems": ["beat N: problem and the concrete fix", ...], "praise": "what works"}}"""
 

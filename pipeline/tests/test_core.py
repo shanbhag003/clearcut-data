@@ -767,15 +767,25 @@ class CompanyStyle(unittest.TestCase):
         from reelbot.recipes.story import _prompt, myth_first
         from reelbot.writer import Package
         p = _prompt("company").format(claim="What does Integris Medtech do?", brief="")
-        self.assertIn("THE COMPANY", p)
+        self.assertIn("NEW IPO", p)
         self.assertIn("Never say or hint whether to buy", p)
         self.assertNotIn("WHY THE MYTH FAILS", p)
-        self.assertEqual(myth_first({"headline": "Tiny *stents*"}, "company")["chapter"], "THE COMPANY")
+        self.assertEqual(myth_first({"headline": "Tiny *stents*"}, "company")["chapter"], "NEW IPO")
+        self.assertIn("just listed on India's stock market", p)
         r = RecipeResult(scenes=[], facts={}, sources=[], verdict="EXPLAINED", confidence="", summary="x", raw={"style": "company"})
         cap = build_caption(r, Package(opening="Integris Medtech explained: who makes your heart stents?", hashtags=["#healthcare"]), "EXPLAINED #046")
         self.assertIn(NOT_ADVICE, cap)
         self.assertTrue(cap.rstrip().endswith("#healthcare #ipo #nse"))
         self.assertNotIn("mythbusting", cap)
+
+
+class SetCheck(unittest.TestCase):
+    def test_a_missing_detail_does_not_fail_the_set(self):
+        from reelbot.sets import mismatched
+        scenes = [{"headline": "a"}, {"headline": "b"}, {"headline": "c", "shot": {"kind": "steps"}}]
+        verdict = {"beats": [{"beat": 0, "matches": "partly", "shows": "map without one pin"},
+                             {"beat": 1, "matches": False, "shows": "a brain"}, {"beat": 2, "matches": False}]}
+        self.assertEqual(len(mismatched(verdict, scenes)), 1)
 
 
 class DailyNews(unittest.TestCase):
