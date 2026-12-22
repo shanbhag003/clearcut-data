@@ -201,3 +201,28 @@
       https://www.bajajbroking.in/blog/integris-medtech-ipo ,
       https://ticker.finology.in/discover/market-update/integris-medtech-ipo-analysis . business-standard.com blocks our
       checker, and the SEBI prospectus is a PDF it can't read.
+
+# IPOs are explained while they are open (owner, 22 Dec 2026), never after listing.
+- id: ipo-sagar-defence-engineering
+  recipe: story
+  claim: "Sagar Defence Engineering IPO: the Indian maker of drone boats, explained"
+  params:
+    claim: "Sagar Defence Engineering IPO: the Indian maker of drone boats, explained"
+    style: company
+    set: true
+    world: Studio
+    brief: >-
+      Sagar Defence Engineering's IPO is open from 22 to 24 December 2026, to be listed on the National Stock Exchange
+      and the Bombay Stock Exchange. It designs and makes unmanned and autonomous systems: boats that drive themselves
+      (unmanned surface vehicles), underwater vehicles, drones and land systems, run on its own control software, for
+      the armed forces and for industry. Explain what an unmanned boat is and does, who buys them, how the company earns
+      money, its revenue from operations and profit after tax for financial year 2026 against earlier years, the fresh
+      issue of about 1,200 crore rupees and what it is for, the offer for sale by existing owners, and one risk the
+      company lists (for example, how much it depends on a few government buyers). Picture: a grey drone boat cutting
+      through the sea with no one on board, a drone above it, and the factory where they are built. Explain only: no
+      price band, lot size, share price, grey market premium, subscription numbers or any hint to apply or not.
+      Pages known to load with its figures: https://www.chittorgarh.com/ipo/sagar-defence-engineering-ipo/3233/ ,
+      https://www.multibagg.ai/market-pulse/articles/ipo/analyse-sagar-defence-engineering-ipo-rhp ,
+      https://www.jainam.in/blog/sagar-defence-engineering-ipo/ , https://flattrade.in/kosh/sagar-defence-engineering-ipo/ ,
+      https://www.indiaipo.in/ipo-blogs/sagar-defence-engineering-ipo , https://www.ipoji.com/ipo/sagar-defence-engineering-ipo .
+      ipocentral.in and indmoney.com block our checker.

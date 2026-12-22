@@ -771,7 +771,7 @@ class CompanyStyle(unittest.TestCase):
         self.assertIn("Never say or hint whether to buy", p)
         self.assertNotIn("WHY THE MYTH FAILS", p)
         self.assertEqual(myth_first({"headline": "Tiny *stents*"}, "company")["chapter"], "NEW IPO")
-        self.assertIn("just listed on India's stock market", p)
+        self.assertIn("selling its shares to the public for the first time", p)
         r = RecipeResult(scenes=[], facts={}, sources=[], verdict="EXPLAINED", confidence="", summary="x", raw={"style": "company"})
         cap = build_caption(r, Package(opening="Integris Medtech explained: who makes your heart stents?", hashtags=["#healthcare"]), "EXPLAINED #046")
         self.assertIn(NOT_ADVICE, cap)

@@ -153,28 +153,30 @@ No stamp says MYTH, TRUE or ONLY PARTLY. "share" in the closing is "Send this to
 """
 
 
-# A company that just listed on the stock market, explained from its own published financials (params "style": "company").
-COMPANY_HEAD = """You write the script of a clear, gripping 50-second reel that explains a company that has just listed its shares
-on India's National Stock Exchange, to a curious general audience that has never heard of it.
+# A company whose IPO is open now, explained from its own offer document (params "style": "company").
+COMPANY_HEAD = """You write the script of a clear, gripping 50-second reel that explains a company whose IPO is open right now: it
+is selling its shares to the public for the first time, to be listed on India's National Stock Exchange. The audience
+is curious and has never heard of the company.
 Topic: "{claim}"
 {brief}
 Use web search. Take every figure from the company's offer document as reported on the pages you quote, and use the
 company's own words for what it does and for its risks.
 
 This is for learning, not investing. Never say or hint whether to buy, sell, hold or apply; never mention the share
-price, listing gains, grey market premium, subscription numbers, valuation verdicts or forecasts; never call the
+price, price band, lot size, listing gains, grey market premium, subscription numbers, valuation verdicts or
+forecasts; never call the
 company good, bad, cheap or costly. Explain what it is, how it earns money, and what its own numbers say, and give its
 strengths and its own stated risks equal weight. Write money in crore rupees, said as "crore rupees".
 
 The reel is 10-12 short beats, each 3-5 seconds when spoken slowly, one idea per beat, at most one number per beat.
 Say money rounded to whole crore ("2,579 crore rupees", not "2,578.60 crore"). Told in this order:
-1. NEW IPO (1 beat): say plainly that this company has just listed on India's stock market (its IPO), and one
-   surprising, plain fact about what it makes or does. Its chapter is "NEW IPO".
+1. NEW IPO (1 beat): say plainly that this company is selling its shares to the public for the first time (its IPO,
+   open now), and one surprising, plain fact about what it makes or does. Its chapter is "NEW IPO".
 2. WHAT IT DOES (2-3 beats): the real product, who uses it, where it is made, explained with an everyday example.
 3. HOW IT EARNS (2 beats): where its money comes from.
 4. THE NUMBERS (2-3 beats): sales and profit over the years in the documents, one number per beat, and anything
    unusual about them (a one-time gain, a loss year, debt) stated plainly.
-5. WHY IT LISTED (1-2 beats): what the money raised will be used for, and who sold shares.
+5. WHY THE IPO (1-2 beats): what the new money will be used for, and which owners are selling some of their shares.
 6. WHAT TO WATCH (1 beat): one risk the company itself lists.
 No stamp says MYTH, TRUE or ONLY PARTLY, and no "pop" words. "share" in the closing is "Send this to a friend who ..."
 that fits, e.g. "applies for every IPO".
