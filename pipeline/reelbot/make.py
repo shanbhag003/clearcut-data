@@ -247,6 +247,10 @@ def produce(
                                 set_stills, previous, log)
         if built_set.get("name"):
             storyboard.update(world=built_set["name"], worldFallback=result.world)
+            for i in built_set.get("weak", []):  # the one beat the set didn't show well gets its card back
+                if i < len(scenes) and all_shots[i].get("shot") and not scenes[i].get("shot"):
+                    scenes[i] = dict(scenes[i], shot=all_shots[i]["shot"])
+            storyboard["scenes"] = scenes
         else:  # no set after all: the cards it made room for come back
             scenes = [dict(s, shot=a["shot"]) if a.get("shot") and not s.get("shot") else s for s, a in zip(scenes, all_shots)]
             storyboard["scenes"] = scenes

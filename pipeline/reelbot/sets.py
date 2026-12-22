@@ -324,6 +324,9 @@ def design(
             if ok:
                 return {"name": name, "code": code, "praise": str(verdict.get("praise", ""))[:200]}
             if attempt == 2:
+                if (weak := kept_with_one_weak_beat(verdict, problems)) is not None:
+                    log.append(f"set: kept; beat {weak[0]} shows a card instead" if weak else "set: kept")
+                    return {"name": name, "code": code, "weak": weak, "praise": str(verdict.get("praise", ""))[:200]}
                 break
             new = rewrite("The rendered frames were rejected:\n- " + "\n- ".join(problems))
             if check_code(new, len(scenes)):
@@ -370,6 +373,18 @@ def mismatched(verdict: dict[str, Any], scenes: list[dict[str, Any]]) -> list[st
             out.append(f"beat {i}: shows {b.get('shows', '?')}, but its words are about something else; "
                        f"{b.get('fix') or 'show what the narration talks about'}")
     return out
+
+
+def kept_with_one_weak_beat(verdict: dict[str, Any], problems: list[str]) -> list[int] | None:
+    """After two tries, a set whose problems are all in one beat is kept (that beat gets a card on top): losing the
+    whole set over one scene left reels with nothing but cards (Sagar Defence, 22 Dec 2026). None = drop the set."""
+    weak = sorted({int(b["beat"]) for b in verdict.get("beats") or []
+                   if b.get("matches") is False and str(b.get("beat", "")).lstrip("-").isdigit()})
+    if len(weak) > 1 or not problems:
+        return None
+    if not weak:
+        return None  # it failed for something that isn't one beat (cheap look, broken drawing): drop it
+    return weak if all(p.lower().startswith(f"beat {weak[0]}") for p in problems) else None
 
 
 def _review(frames_dir: Path, scenes: list[dict[str, Any]], topic: str, code: str = "") -> dict[str, Any]:

@@ -788,6 +788,17 @@ class SetCheck(unittest.TestCase):
         self.assertEqual(len(mismatched(verdict, scenes)), 1)
 
 
+class SetKept(unittest.TestCase):
+    def test_a_set_wrong_in_one_beat_is_kept(self):
+        from reelbot.sets import kept_with_one_weak_beat as keep
+        one = {"beats": [{"beat": 0, "matches": True}, {"beat": 3, "matches": False}]}
+        self.assertEqual(keep(one, ["beat 3: shows a harbour, but ..."]), [3])
+        self.assertIsNone(keep(one, ["beat 3: ...", "looks cheap: plain cubes"]))
+        two = {"beats": [{"beat": 1, "matches": False}, {"beat": 3, "matches": False}]}
+        self.assertIsNone(keep(two, ["beat 1: ...", "beat 3: ..."]))
+        self.assertIsNone(keep({"beats": []}, ["broken drawing"]))
+
+
 class DailyNews(unittest.TestCase):
     def test_only_fresh_new_events_with_sources_that_open(self):
         import datetime as dt
